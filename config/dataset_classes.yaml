@@ -1,0 +1,123 @@
+# =============================================================================
+# dataset_classes.yaml  —  Canonical class list and cross-dataset mapping
+#
+# PURPOSE
+# -------
+# Different datasets use different class names and IDs.  This file defines:
+#   1. The project's canonical (unified) class list.
+#   2. How each source dataset's classes map onto the canonical list.
+#
+# CANONICAL CLASS LIST
+# --------------------
+# These are the ~10 super-categories used for training and GDI counting.
+# All datasets are remapped to these IDs before training.
+#
+# Class ID  |  Label
+# ----------|------------------
+#  0        |  plastic_bottle
+#  1        |  plastic_bag
+#  2        |  food_wrapper
+#  3        |  can
+#  4        |  paper
+#  5        |  glass_bottle
+#  6        |  organic_waste
+#  7        |  styrofoam
+#  8        |  cigarette_butt
+#  9        |  other_trash
+#
+# STATUS: This mapping is a DRAFT.  It must be validated against the actual
+# class lists in TACO and pLitterStreet after their annotation files are
+# inspected.  Do not use this mapping for training without verification.
+# =============================================================================
+
+canonical_classes:
+  - id: 0
+    label: "plastic_bottle"
+    description: "PET/HDPE bottles, water bottles, soft-drink bottles"
+  - id: 1
+    label: "plastic_bag"
+    description: "Carrier bags, shopping bags, bin bags"
+  - id: 2
+    label: "food_wrapper"
+    description: "Crisp packets, chocolate wrappers, foil pouches"
+  - id: 3
+    label: "can"
+    description: "Aluminium cans, tin cans, aerosol cans"
+  - id: 4
+    label: "paper"
+    description: "Newspapers, cardboard, paper cups, tissues"
+  - id: 5
+    label: "glass_bottle"
+    description: "Glass bottles and jars of any size"
+  - id: 6
+    label: "organic_waste"
+    description: "Food scraps, fruit peels, leaves (if annotated)"
+  - id: 7
+    label: "styrofoam"
+    description: "Expanded polystyrene cups, plates, packaging"
+  - id: 8
+    label: "cigarette_butt"
+    description: "Cigarette ends, filters"
+  - id: 9
+    label: "other_trash"
+    description: "Any litter not covered by classes 0–8"
+
+# ── TACO mapping ──────────────────────────────────────────────────────────────
+# TACO has 60 fine-grained categories.  The mapping below is a DRAFT based on
+# the published TACO class list (https://tacodataset.org/taxonomy).
+# STATUS: VERIFY against the actual annotations.json before use.
+taco:
+  status: "DRAFT — verify against downloaded annotations.json"
+  source_url: "https://tacodataset.org"
+  annotation_format: "COCO JSON"
+  mapping:
+    # TACO label              → canonical_id
+    "Drink can":                3   # can
+    "Drink carton":             4   # paper
+    "Bottle":                   0   # plastic_bottle
+    "Bottle cap":               9   # other_trash
+    "Broken glass":             5   # glass_bottle
+    "Cigarette":                8   # cigarette_butt
+    "Cup":                      9   # other_trash
+    "Disposable food container": 7  # styrofoam (often polystyrene)
+    "Food waste":               6   # organic_waste
+    "Glass jar":                5   # glass_bottle
+    "Lid":                      9   # other_trash
+    "Meal carton":              4   # paper
+    "Milk bottle":              0   # plastic_bottle
+    "Other plastic bottle":     0   # plastic_bottle
+    "Other plastic container":  9   # other_trash
+    "Other plastic":            9   # other_trash
+    "Plastic bag & wrapper":    1   # plastic_bag
+    "Plastic film":             1   # plastic_bag
+    "Plastic straw":            9   # other_trash
+    "Plastic utensils":         9   # other_trash
+    "Pop tab":                  3   # can
+    "Rope & strings":           9   # other_trash
+    "Scrap metal":              9   # other_trash
+    "Six pack rings":           9   # other_trash
+    "Squeezable tube":          2   # food_wrapper
+    "Styrofoam piece":          7   # styrofoam
+    "Tissues":                  4   # paper
+    "Tobacco - Cigarette":      8   # cigarette_butt
+    "Unlabeled litter":         9   # other_trash
+    "Wrapping paper":           4   # paper
+
+# ── pLitterStreet mapping ─────────────────────────────────────────────────────
+# pLitterStreet focuses on plastic street litter.  Class names must be verified
+# from the downloaded annotations.zip (annotations_train.json).
+# STATUS: PLACEHOLDER — fill in after inspecting the annotation file.
+plitterstreet:
+  status: "PLACEHOLDER — inspect annotations_train.json to complete this mapping"
+  source_url: "https://zenodo.org/records/8288500"
+  doi: "10.5281/zenodo.8288500"
+  annotation_format: "COCO JSON"
+  mapping: {}   # To be filled in Phase 1
+
+# ── Custom Bengaluru mapping ───────────────────────────────────────────────────
+# Images collected locally will be annotated using the canonical class list
+# directly, so no remapping is needed.
+custom_bengaluru:
+  status: "Not yet collected"
+  annotation_format: "YOLO (native, uses canonical class IDs)"
+  mapping: {}

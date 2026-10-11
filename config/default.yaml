@@ -1,0 +1,118 @@
+# =============================================================================
+# default.yaml  —  Central configuration for the GDI pipeline
+#
+# All paths are relative to the project root unless otherwise stated.
+# Do NOT hard-code absolute paths.  Use pathlib.Path in code.
+# Do NOT commit secrets, API keys, or personal data to this file.
+# =============================================================================
+
+# ── Project metadata ──────────────────────────────────────────────────────────
+project:
+  name: "Roadside Garbage Density Estimation"
+  version: "0.1.0"
+  description: >
+    Computer vision pipeline to estimate the Garbage Density Index (GDI)
+    across roadside segments using YOLO11 detections.
+
+# ── GDI formula parameters ────────────────────────────────────────────────────
+# Formula:  GDI = (N / A) × 20    where  A = segment_length_m × strip_width_m
+#
+# IMPORTANT: strip_width_m is a configurable constant that MUST be calibrated
+# for your specific camera setup (FOV, mounting height, angle).
+# The default of 2.0 m is a provisional value for a vehicle-mounted camera
+# at approximately 1.5 m height facing the roadside.  Do not treat this as
+# a validated figure without camera calibration.
+gdi:
+  strip_width_m: 2.0          # surveyed roadside strip width in metres
+  normalization_factor: 20    # scalar multiplier in the GDI formula
+
+  # Grade bands  —  lower bound INCLUSIVE, upper bound EXCLUSIVE
+  # A GDI of exactly 5.0 → "Moderate" (not "Clean")
+  # These are provisional bands adapted from the Clean Coast Index.
+  # They have NOT been validated for Indian urban roads.
+  grade_bands:
+    - label: "Very Clean"
+      min: 0
+      max: 2
+    - label: "Clean"
+      min: 2
+      max: 5
+    - label: "Moderate"
+      min: 5
+      max: 10
+    - label: "Dirty"
+      min: 10
+      max: 20
+    - label: "Very Dirty"
+      min: 20
+      max: .inf   # open upper bound
+
+# ── Segment definition ────────────────────────────────────────────────────────
+segments:
+  default_length_m: 100.0     # default segment length if not GPS-derived
+  min_length_m: 10.0          # minimum valid segment length
+  max_length_m: 1000.0        # maximum valid segment length
+
+# ── Video processing ──────────────────────────────────────────────────────────
+video:
+  # Frame sampling strategy: 'interval' (every N frames) or 'distance' (GPS-based)
+  sampling_strategy: "interval"
+
+  # For 'interval' strategy: extract one frame every N frames.
+  # At 30 FPS a vehicle travelling ~30 km/h covers ~0.28 m per frame.
+  # sampling_interval = 15  →  one frame every ~4 m (approximate).
+  # IMPORTANT: interval sampling does NOT guarantee unique item counts —
+  # the same item may appear in multiple sampled frames.
+  # See docs/architecture.md §6 for the deduplication strategy.
+  sampling_interval: 15
+
+  # For 'distance' strategy: extract one frame every N metres (requires GPS).
+  sampling_distance_m: 5.0
+
+  # Input resize for inference (shorter side).  Lower = faster, less accurate.
+  inference_size: 640
+
+# ── Detector ─────────────────────────────────────────────────────────────────
+detector:
+  # Model variant: yolo11n | yolo11s | yolo11m | yolo11l | yolo11x
+  # yolo11n is the fastest and most suitable for CPU inference on a laptop.
+  model_variant: "yolo11n"
+
+  # Path to weights file, relative to project root.
+  # Use "yolo11n.pt" to download Ultralytics pretrained COCO weights.
+  # Use a path like "weights/runs/train/exp/weights/best.pt" for fine-tuned weights.
+  weights_path: "yolo11n.pt"
+
+  # Inference confidence threshold (0.0 – 1.0)
+  confidence_threshold: 0.35
+
+  # Non-maximum suppression IoU threshold
+  iou_threshold: 0.45
+
+  # Device: "cpu" | "cuda" | "mps"
+  # The pipeline defaults to CPU so it works on any laptop.
+  device: "cpu"
+
+# ── Dataset paths (relative to project root) ─────────────────────────────────
+# These directories are excluded from Git (see .gitignore).
+data:
+  raw_taco: "data/raw/taco"
+  raw_plitter: "data/raw/plitter"
+  raw_bengaluru: "data/raw/custom_bengaluru"
+  pilot: "data/pilot"
+  processed_train: "data/processed/train"
+  processed_val: "data/processed/val"
+  processed_test: "data/processed/test"
+  class_map: "config/dataset_classes.yaml"
+
+# ── Output paths ──────────────────────────────────────────────────────────────
+output:
+  results_csv: "output/segment_results.csv"
+  map_html: "output/gdi_map.html"
+  report_html: "output/report.html"
+  detections_dir: "output/detections"
+
+# ── Logging ───────────────────────────────────────────────────────────────────
+logging:
+  level: "INFO"     # DEBUG | INFO | WARNING | ERROR
+  log_file: "output/pipeline.log"

@@ -1,0 +1,216 @@
+# Computer Vision-Based Roadside Garbage Density Estimation
+
+> Estimate roadside litter density using YOLO11 object detection, compute a
+> normalised **Garbage Density Index (GDI)**, and visualise cleanliness
+> hotspots on an interactive map.
+
+---
+
+## Table of Contents
+
+1. [Project Overview](#project-overview)
+2. [GDI Formula](#gdi-formula)
+3. [Directory Structure](#directory-structure)
+4. [Setup](#setup)
+5. [Running the Tests](#running-the-tests)
+6. [Configuration](#configuration)
+7. [Datasets](#datasets)
+8. [Roadmap](#roadmap)
+9. [Local vs. Colab](#local-vs-colab)
+10. [Limitations and Caveats](#limitations-and-caveats)
+11. [Licence](#licence)
+
+---
+
+## Project Overview
+
+This project builds an end-to-end pipeline to:
+
+1. Process roadside images or video with a YOLO11-based garbage detector.
+2. Count unique garbage items per road segment (avoiding duplicate counting across frames).
+3. Calculate the **Garbage Density Index (GDI)** for each segment.
+4. Assign provisional cleanliness grades (Very Clean → Very Dirty).
+5. Display results on an interactive Folium map and a Streamlit dashboard.
+
+The project is designed to run inference on a CPU-only Windows laptop.
+Model training requires a GPU and is performed on Google Colab.
+
+---
+
+## GDI Formula
+
+```
+GDI = (N / A) × 20     where  A = L × W
+```
+
+| Symbol | Meaning | Default |
+|--------|---------|---------|
+| N | Unique garbage items in segment | — |
+| L | Segment length | 100 m |
+| W | Roadside strip width | 2 m (calibrate per camera) |
+| A | Surveyed area (L × W) | 200 m² |
+
+**Grade bands (provisional):**
+
+| Grade | GDI Range |
+|-------|-----------|
+| Very Clean | [0, 2) |
+| Clean | [2, 5) |
+| Moderate | [5, 10) |
+| Dirty | [10, 20) |
+| Very Dirty | [20, ∞) |
+
+> ⚠️ Thresholds are adapted from the Clean Coast Index and are **not yet validated for Indian roads**.
+> See `docs/gdi_definition.md` and `docs/validation_plan.md`.
+
+---
+
+## Directory Structure
+
+```
+evs/
+├── config/              # YAML configuration files
+├── data/                # Datasets — excluded from Git
+├── docs/                # Documentation
+├── notebooks/           # Google Colab training notebooks
+├── scripts/             # CLI scripts
+├── src/                 # Python source modules
+├── tests/               # Unit tests
+├── weights/             # Model weights — excluded from Git
+├── requirements.txt
+├── requirements-dev.txt
+└── pyproject.toml
+```
+
+---
+
+## Setup
+
+### Prerequisites
+
+- Python 3.11 or later
+- Git
+- (Optional, for training) Google Colab account with Google Drive
+
+### 1. Clone the repository
+
+```bash
+git clone <your-repo-url>
+cd evs
+```
+
+### 2. Create a virtual environment
+
+```bash
+python -m venv venv
+# Windows
+venv\Scripts\activate
+# macOS/Linux
+source venv/bin/activate
+```
+
+### 3. Install dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+For development (testing, linting):
+
+```bash
+pip install -r requirements-dev.txt
+```
+
+> **Note:** `ultralytics` installs a CPU build of PyTorch automatically on Windows.
+> This is sufficient for inference. GPU training is done on Colab.
+
+---
+
+## Running the Tests
+
+```bash
+pytest
+```
+
+All tests must pass before any new feature is merged.
+
+```bash
+pytest -v                         # verbose output
+pytest tests/test_gdi_calculator.py  # single module
+pytest --cov=src                  # with coverage report
+```
+
+---
+
+## Configuration
+
+All parameters are in [`config/default.yaml`](config/default.yaml).
+Key settings:
+
+| Key | Default | Description |
+|-----|---------|-------------|
+| `gdi.strip_width_m` | 2.0 | Roadside strip width — **calibrate per camera** |
+| `gdi.normalization_factor` | 20 | GDI scalar multiplier |
+| `video.sampling_interval` | 15 | Sample every N frames |
+| `detector.model_variant` | yolo11n | YOLO11 variant |
+| `detector.confidence_threshold` | 0.35 | Detection confidence cutoff |
+| `detector.device` | cpu | `cpu` \| `cuda` \| `mps` |
+
+**Do not hard-code any of these values in source code.**
+
+---
+
+## Datasets
+
+| Dataset | Format | Licence | Size |
+|---------|--------|---------|------|
+| [pLitterStreet](https://zenodo.org/records/8288500) | COCO JSON | CC BY 4.0 | 13.7 GB images |
+| [TACO](https://tacodataset.org) | COCO JSON | CC BY 4.0 | ~1,500+ images |
+| Custom Bengaluru | YOLO | Team-owned | In progress |
+
+See [`docs/dataset_sources.md`](docs/dataset_sources.md) for download instructions.
+
+**Datasets are excluded from Git.** Download them into `data/raw/`.
+
+---
+
+## Roadmap
+
+| Phase | Description | Status |
+|-------|-------------|--------|
+| 0 | Setup, config, GDI core, unit tests | 🟡 In progress |
+| 1 | Data preparation and class mapping | ⬜ Planned |
+| 2 | Bengaluru data collection | ⬜ Planned |
+| 3 | YOLO11 training and evaluation | ⬜ Planned |
+| 4 | GDI pipeline and validation | ⬜ Planned |
+| 5 | Mapping and Streamlit dashboard | ⬜ Planned |
+| 6 | Integration and final evaluation | ⬜ Planned |
+
+---
+
+## Local vs. Colab
+
+| Task | Environment |
+|------|-------------|
+| All source code, tests, config | Local |
+| Dataset preprocessing | Local |
+| Model training (full) | Google Colab (GPU) |
+| Inference, GDI, mapping, dashboard | Local (CPU) |
+
+---
+
+## Limitations and Caveats
+
+- GDI grade thresholds are **provisional** and not validated for Indian roads.
+- Frame-level sampling does **not guarantee unique item counts** — the same item may appear in multiple sampled frames.
+- Strip width W is a configurable constant; it must be calibrated for each camera setup.
+- The detector is trained on publicly available datasets; performance on Bengaluru roads may be lower than reported mAP.
+- GPS mapping requires real coordinates; do not fabricate GPS data.
+
+---
+
+## Licence
+
+Source code: MIT Licence (see `LICENCE`).  
+Datasets: see individual dataset licences above.  
+Custom Bengaluru imagery: owned by the project team.

@@ -1,0 +1,31 @@
+# ── Runtime dependencies (CPU-safe) ─────────────────────────────────────────
+# Install with:  pip install -r requirements.txt
+
+# Object detection — installs torch (CPU) automatically on Windows
+ultralytics>=8.3.0
+
+# Computer vision
+opencv-python-headless>=4.9.0.80
+
+# Data processing
+pandas>=2.2.0
+numpy>=1.26.0
+
+# Configuration
+pyyaml>=6.0.1
+
+# Mapping
+folium>=0.16.0
+
+# Dashboard
+streamlit>=1.35.0
+
+# GPS parsing
+gpxpy>=1.6.2
+
+# Image utilities
+Pillow>=10.3.0
+
+# HTTP requests (dataset download helpers)
+requests>=2.31.0
+tqdm>=4.66.0
