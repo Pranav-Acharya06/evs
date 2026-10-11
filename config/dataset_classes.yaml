@@ -104,15 +104,45 @@ taco:
     "Wrapping paper":           4   # paper
 
 # ── pLitterStreet mapping ─────────────────────────────────────────────────────
-# pLitterStreet focuses on plastic street litter.  Class names must be verified
-# from the downloaded annotations.zip (annotations_train.json).
-# STATUS: PLACEHOLDER — fill in after inspecting the annotation file.
+# VERIFIED against annotations/10_class_splits/annotations_train.json
+# Inspected: 2026-10-12
+# Dataset has 10 classes across 9,798 train images / 59,771 annotations.
+# We use the 10_class_splits (richer taxonomy than 4_class_splits).
+#
+# pLitterStreet class  → canonical_id
+# --------------------------------
+# 1  litter            → 9  (other_trash  — catch-all; 73.9% of annotations)
+# 2  pile              → 9  (other_trash  — mixed pile, cannot assign specific class)
+# 3  face mask         → 9  (other_trash  — COVID-era litter)
+# 4  trash bin         → None (excluded  — not litter; it's infrastructure)
+# 5  plastic bag       → 1  (plastic_bag)
+# 6  bottle            → 0  (plastic_bottle — may include glass; best available)
+# 7  cup               → 9  (other_trash  — plastic/paper cups mixed)
+# 8  rope              → 9  (other_trash)
+# 9  sachet            → 2  (food_wrapper — small foil/plastic sachets)
+# 10 straw             → 9  (other_trash)
 plitterstreet:
-  status: "PLACEHOLDER — inspect annotations_train.json to complete this mapping"
+  status: "VERIFIED — inspected 2026-10-12 from 10_class_splits/annotations_train.json"
   source_url: "https://zenodo.org/records/8288500"
   doi: "10.5281/zenodo.8288500"
   annotation_format: "COCO JSON"
-  mapping: {}   # To be filled in Phase 1
+  split_used: "10_class_splits"
+  train_images: 9798
+  train_annotations: 59771
+  val_images: 1960
+  val_annotations: 11614
+  mapping:
+    # pLitterStreet name  → canonical_id
+    "litter":             9   # other_trash (catch-all)
+    "pile":               9   # other_trash
+    "face mask":          9   # other_trash
+    "trash bin":          ~   # None = excluded (infrastructure, not litter)
+    "plastic bag":        1   # plastic_bag
+    "bottle":             0   # plastic_bottle
+    "cup":                9   # other_trash
+    "rope":               9   # other_trash
+    "sachet":             2   # food_wrapper
+    "straw":              9   # other_trash
 
 # ── Custom Bengaluru mapping ───────────────────────────────────────────────────
 # Images collected locally will be annotated using the canonical class list
