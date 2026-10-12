@@ -1,0 +1,19 @@
+{
+  "settings_version": "0.0.8",
+  "datasets_dir": "C:\\Users\\Thanmayi\\Downloads\\AI-Projects\\evs\\datasets",
+  "weights_dir": "weights",
+  "runs_dir": "runs",
+  "uuid": "cc81ec0464c61dd7d7bc0ba37b728a8948c8daf3802ec6587946f7b8ba5c2593",
+  "sync": true,
+  "api_key": "",
+  "openai_api_key": "",
+  "clearml": true,
+  "comet": true,
+  "dvc": true,
+  "mlflow": true,
+  "raytune": true,
+  "tensorboard": false,
+  "wandb": false,
+  "vscode_msg": true,
+  "openvino_msg": true
+}

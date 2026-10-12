@@ -1,18 +1,38 @@
 """
 gdi_calculator.py
 =================
-Module 8 — GDI formula, grade assignment, and input validation.
+Module 8 — GDI formula, segment reporting, grade assignment, and validation.
 
-Garbage Density Index (GDI)
----------------------------
+Measurement architecture (revised 2026-10-12)
+----------------------------------------------
+Each road segment produces a SegmentReport containing:
+
+  PRIMARY MEASUREMENT:
+    individual_litter_density = individual_item_count / area  (items/m²)
+
+  SECONDARY MEASUREMENT:
+    pile_count  — number of accumulated waste piles (reported, not added to N)
+    trash_bin_present — boolean (infrastructure context)
+
+  DERIVED DISPLAY SCORE:
+    GDI = (individual_item_count / area) × K
+    grade = provisional band from GDI
+
+  The GDI score and grade are convenience outputs for the dashboard.
+  They are NOT the primary scientific measurement.
+  Grade thresholds are provisional and must not be treated as validated
+  until the procedure in docs/validation_plan.md is completed.
+
+GDI formula
+-----------
     GDI = (N / A) × K
 
 where:
-    N   = estimated number of unique garbage items in the segment
-    A   = surveyed area of the segment = L × W  (m²)
+    N   = individual_item_count  (unique individual litter items ONLY — not piles)
+    A   = surveyed area = L × W  (m²)
     L   = segment length  (m)
-    W   = surveyed roadside strip width  (m)
-    K   = normalisation factor  (default: 20, per project specification)
+    W   = roadside strip width  (m)
+    K   = normalisation factor  (default: 20)
 
 Grade bands (provisional — adapted from the Clean Coast Index):
     [0,  2)  → "Very Clean"
@@ -57,15 +77,48 @@ class GradeBand:
 
 @dataclass(frozen=True)
 class GDIResult:
-    """The full result of a single GDI calculation."""
+    """The full result of a single GDI calculation (backward-compatible)."""
 
     segment_id: str
-    item_count: int          # N — unique garbage items counted
+    item_count: int          # N — unique individual garbage items counted
     segment_length_m: float  # L
     strip_width_m: float     # W
     area_m2: float           # A = L × W
     gdi: float               # computed GDI score
     grade: str               # cleanliness grade label
+    normalization_factor: float  # K (default 20)
+
+
+@dataclass(frozen=True)
+class SegmentReport:
+    """
+    Complete measurement report for a road segment.
+
+    Contains three layers of information:
+    1. Primary: raw individual litter density
+    2. Secondary: pile count and trash-bin presence
+    3. Derived: GDI score and provisional grade
+    """
+
+    # --- Identity ---
+    segment_id: str
+
+    # --- Geometry ---
+    segment_length_m: float     # L
+    strip_width_m: float        # W
+    area_m2: float              # A = L × W
+
+    # --- Primary measurement ---
+    individual_item_count: int  # N — unique individual litter items (excl. piles)
+    individual_litter_density: float  # items/m²
+
+    # --- Secondary measurements ---
+    pile_count: int             # accumulated waste piles (NOT added to N)
+    trash_bin_present: bool     # infrastructure context (NOT litter)
+
+    # --- Derived display score (provisional) ---
+    gdi: float                  # (N / A) × K
+    grade: str                  # provisional cleanliness grade
     normalization_factor: float  # K (default 20)
 
 
@@ -168,6 +221,9 @@ def calculate_gdi(
     """
     Compute the Garbage Density Index for a single road segment.
 
+    This is the original simple interface.  For full reporting including
+    pile counts and trash-bin presence, use calculate_segment_report().
+
     Formula:  GDI = (N / A) × K    where  A = L × W
 
     Parameters
@@ -175,7 +231,8 @@ def calculate_gdi(
     segment_id : str
         Unique identifier for the road segment.
     item_count : int
-        Estimated number of unique garbage items (N).  Must be >= 0.
+        Estimated number of unique individual garbage items (N).  Must be >= 0.
+        Do NOT include piles — use calculate_segment_report() for that.
     segment_length_m : float
         Length of the road segment in metres (L).  Must be > 0.
     strip_width_m : float
@@ -204,16 +261,8 @@ def calculate_gdi(
     'Moderate'
     """
     # --- Input validation ---
-    if not isinstance(segment_id, str) or not segment_id.strip():
-        raise ValueError("segment_id must be a non-empty string.")
-
-    if not isinstance(item_count, int) or isinstance(item_count, bool):
-        raise ValueError(
-            f"item_count must be a non-negative integer; got {type(item_count).__name__}."
-        )
-    if item_count < 0:
-        raise ValueError(f"item_count cannot be negative; got {item_count}.")
-
+    _validate_segment_id(segment_id)
+    _validate_item_count(item_count, "item_count")
     _validate_positive_finite(normalization_factor, "normalization_factor")
 
     # --- Computation ---
@@ -233,6 +282,91 @@ def calculate_gdi(
     )
 
 
+def calculate_segment_report(
+    segment_id: str,
+    individual_item_count: int,
+    pile_count: int,
+    trash_bin_count: int,
+    segment_length_m: float,
+    strip_width_m: float,
+    normalization_factor: float = 20.0,
+    grade_bands: Optional[list[GradeBand]] = None,
+) -> SegmentReport:
+    """
+    Compute the full segment report including GDI and contextual indicators.
+
+    This is the recommended interface.  It separates:
+    - Individual litter items → counted in GDI (N)
+    - Piles → reported separately (NOT counted in N)
+    - Trash bins → reported as presence/absence (NOT litter)
+
+    Parameters
+    ----------
+    segment_id : str
+        Unique identifier for the road segment.
+    individual_item_count : int
+        Number of unique individual litter items (N).  Must be >= 0.
+    pile_count : int
+        Number of accumulated waste piles detected.  Must be >= 0.
+    trash_bin_count : int
+        Number of trash bins detected.  Must be >= 0.
+    segment_length_m : float
+        Segment length in metres (L).  Must be > 0.
+    strip_width_m : float
+        Surveyed strip width in metres (W).  Must be > 0.
+    normalization_factor : float
+        GDI scalar multiplier K.  Default 20.
+    grade_bands : list[GradeBand], optional
+        Custom grade bands.
+
+    Returns
+    -------
+    SegmentReport
+        Complete report with primary density, secondary indicators,
+        and derived GDI score + grade.
+
+    Examples
+    --------
+    >>> r = calculate_segment_report("seg_A", 34, 2, 1, 100.0, 2.0)
+    >>> r.individual_litter_density
+    0.17
+    >>> r.gdi
+    3.4
+    >>> r.grade
+    'Clean'
+    >>> r.pile_count
+    2
+    >>> r.trash_bin_present
+    True
+    """
+    # --- Input validation ---
+    _validate_segment_id(segment_id)
+    _validate_item_count(individual_item_count, "individual_item_count")
+    _validate_item_count(pile_count, "pile_count")
+    _validate_item_count(trash_bin_count, "trash_bin_count")
+    _validate_positive_finite(normalization_factor, "normalization_factor")
+
+    # --- Computation ---
+    area = compute_area(segment_length_m, strip_width_m)
+    density = individual_item_count / area
+    gdi = density * normalization_factor
+    grade = assign_grade(gdi, grade_bands)
+
+    return SegmentReport(
+        segment_id=segment_id,
+        segment_length_m=segment_length_m,
+        strip_width_m=strip_width_m,
+        area_m2=area,
+        individual_item_count=individual_item_count,
+        individual_litter_density=density,
+        pile_count=pile_count,
+        trash_bin_present=trash_bin_count > 0,
+        gdi=gdi,
+        grade=grade,
+        normalization_factor=normalization_factor,
+    )
+
+
 def calculate_gdi_batch(
     segments: list[dict],
     strip_width_m: float,
@@ -240,7 +374,7 @@ def calculate_gdi_batch(
     grade_bands: Optional[list[GradeBand]] = None,
 ) -> list[GDIResult]:
     """
-    Compute GDI for a list of segments.
+    Compute GDI for a list of segments (backward-compatible batch interface).
 
     Parameters
     ----------
@@ -275,9 +409,67 @@ def calculate_gdi_batch(
     return results
 
 
+def calculate_segment_report_batch(
+    segments: list[dict],
+    strip_width_m: float,
+    normalization_factor: float = 20.0,
+    grade_bands: Optional[list[GradeBand]] = None,
+) -> list[SegmentReport]:
+    """
+    Compute full segment reports for a list of segments.
+
+    Parameters
+    ----------
+    segments : list[dict]
+        Each dict must contain:
+            - "segment_id"           : str
+            - "individual_item_count": int
+            - "pile_count"           : int
+            - "trash_bin_count"      : int
+            - "length_m"             : float
+    strip_width_m : float
+    normalization_factor : float
+    grade_bands : list[GradeBand], optional
+
+    Returns
+    -------
+    list[SegmentReport]
+    """
+    results = []
+    for seg in segments:
+        r = calculate_segment_report(
+            segment_id=seg["segment_id"],
+            individual_item_count=seg["individual_item_count"],
+            pile_count=seg["pile_count"],
+            trash_bin_count=seg["trash_bin_count"],
+            segment_length_m=seg["length_m"],
+            strip_width_m=strip_width_m,
+            normalization_factor=normalization_factor,
+            grade_bands=grade_bands,
+        )
+        results.append(r)
+    return results
+
+
 # ---------------------------------------------------------------------------
 # Private helpers
 # ---------------------------------------------------------------------------
+
+def _validate_segment_id(segment_id: str) -> None:
+    """Raise ValueError if segment_id is not a non-empty string."""
+    if not isinstance(segment_id, str) or not segment_id.strip():
+        raise ValueError("segment_id must be a non-empty string.")
+
+
+def _validate_item_count(value: int, name: str) -> None:
+    """Raise ValueError if value is not a non-negative integer."""
+    if not isinstance(value, int) or isinstance(value, bool):
+        raise ValueError(
+            f"{name} must be a non-negative integer; got {type(value).__name__}."
+        )
+    if value < 0:
+        raise ValueError(f"{name} cannot be negative; got {value}.")
+
 
 def _validate_positive_finite(value: float, name: str) -> None:
     """Raise ValueError if *value* is not a positive finite number."""

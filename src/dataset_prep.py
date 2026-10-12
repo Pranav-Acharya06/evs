@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import json
 import logging
+import random
 import shutil
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -174,6 +175,82 @@ def print_class_report(report: dict, dataset_name: str = "Dataset") -> None:
         pct = 100 * count / max(report["total_annotations"], 1)
         print(f"  {name:<35} {count:>8,}  ({pct:5.1f}%)")
     print(f"{'='*60}\n")
+
+
+def select_pilot_images(
+    coco_data: dict,
+    *,
+    n: int = 500,
+    seed: int = 42,
+    preferred_classes: Optional[list[str]] = None,
+) -> list[int]:
+    """Select a balanced pilot subset of annotated images.
+
+    The selection prefers images with classes that are useful for waste detection,
+    while still keeping a small number of background/clean examples. This is a
+    lightweight strategy for early-phase training on a subset of the full dataset.
+    """
+    if n <= 0:
+        return []
+
+    if preferred_classes is None:
+        preferred_classes = [
+            "litter",
+            "plastic bag",
+            "sachet",
+            "bottle",
+            "straw",
+            "pile",
+        ]
+
+    categories = {cat["id"]: cat["name"] for cat in coco_data.get("categories", [])}
+    image_labels: dict[int, list[str]] = defaultdict(list)
+    for ann in coco_data.get("annotations", []):
+        cat_name = categories.get(ann.get("category_id"))
+        if cat_name:
+            image_labels[ann["image_id"]].append(cat_name)
+
+    annotated_image_ids = sorted(image_labels.keys())
+    if not annotated_image_ids:
+        logger.warning("No annotated images found in the COCO data; returning empty pilot subset.")
+        return []
+
+    if n >= len(annotated_image_ids):
+        return annotated_image_ids
+
+    def image_score(image_id: int) -> tuple[int, int]:
+        labels = image_labels.get(image_id, [])
+        score = 0
+        for label in labels:
+            if label in preferred_classes:
+                score += 3
+            elif label in {"cup", "rope", "trash bin", "face mask"}:
+                score += 1
+        score += min(len(labels), 5)
+        return score, image_id
+
+    rng = random.Random(seed)
+    ranked = sorted(annotated_image_ids, key=lambda image_id: image_score(image_id), reverse=True)
+    # Add a little randomness for ties while preserving overall ranking.
+    ranked = sorted(ranked, key=lambda image_id: (image_score(image_id)[0], rng.random()), reverse=True)
+    return ranked[:n]
+
+
+def build_pilot_coco_subset(coco_data: dict, image_ids: list[int]) -> dict:
+    """Build a COCO dict containing only the selected pilot images and their annotations."""
+    selected_set = set(image_ids)
+    selected_images = [img for img in coco_data.get("images", []) if img["id"] in selected_set]
+    selected_annotations = [
+        ann for ann in coco_data.get("annotations", []) if ann.get("image_id") in selected_set
+    ]
+
+    return {
+        "images": selected_images,
+        "annotations": selected_annotations,
+        "categories": coco_data.get("categories", []),
+        "info": coco_data.get("info", {}),
+        "licenses": coco_data.get("licenses", []),
+    }
 
 
 # ---------------------------------------------------------------------------

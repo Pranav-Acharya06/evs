@@ -42,7 +42,7 @@ A GDI of exactly 5.0 is **Moderate**, not Clean.
 
 1. **Strip width W is a configurable constant** — it does not vary per frame. In reality, W depends on the camera's field of view, mounting height, angle, and lens. A fixed W is acceptable for a student project, but must be noted as an approximation. Calibrate W per camera setup before making quantitative claims.
 
-2. **N counts unique items** — the same physical garbage object must not be counted more than once across multiple video frames. The chosen deduplication method (fixed-interval sampling in Phase 0; object tracking in Phase 4) is documented in `docs/architecture.md §6` and its limitations are stated explicitly.
+2. **N counts unique individual items** — the same physical garbage object must not be counted more than once across multiple video frames. Waste piles are reported separately and are not added to `N`; trash cans/bins are infrastructure indicators and are excluded from `N`.
 
 3. **Normalisation factor K = 20** — chosen to produce a range of 0–20 for a notional "moderately dirty" area (analogous to the Clean Coast Index scale). This is a design choice, not a physically derived constant.
 

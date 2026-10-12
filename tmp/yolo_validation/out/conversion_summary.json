@@ -1,0 +1,16 @@
+{
+  "train_annotation": "tmp\\yolo_validation\\ann.json",
+  "val_annotation": null,
+  "test_annotation": null,
+  "images_dir": "tmp\\yolo_validation\\images",
+  "stats": {
+    "train": {
+      "images_processed": 2,
+      "images_skipped_not_found": 0,
+      "annotations_converted": 2,
+      "annotations_skipped_excluded_class": 0,
+      "annotations_skipped_degenerate": 0
+    }
+  },
+  "data_yaml": "tmp\\yolo_validation\\out\\data.yaml"
+}

@@ -1,0 +1,15 @@
+path: C:\Users\Thanmayi\Downloads\AI-Projects\evs\tmp\yolo_validation\out
+train: C:\Users\Thanmayi\Downloads\AI-Projects\evs\tmp\yolo_validation\out\images\train
+val: images/val
+nc: 10
+names:
+- plastic_bottle
+- plastic_bag
+- food_wrapper
+- can
+- paper
+- glass_bottle
+- organic_waste
+- styrofoam
+- cigarette_butt
+- other_trash

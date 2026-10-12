@@ -45,10 +45,18 @@ GDI = (N / A) × 20     where  A = L × W
 
 | Symbol | Meaning | Default |
 |--------|---------|---------|
-| N | Unique garbage items in segment | — |
+| N | Unique **individual litter items** in segment; excludes piles and trash bins | — |
 | L | Segment length | 100 m |
 | W | Roadside strip width | 2 m (calibrate per camera) |
 | A | Surveyed area (L × W) | 200 m² |
+
+Counting rules:
+
+- Individual litter items contribute to `N`.
+- The same physical item must not be counted more than once across video frames
+  or neighbouring segments.
+- Waste piles are reported separately and do not contribute to `N`.
+- Trash cans/bins are infrastructure context and are excluded from `N`.
 
 **Grade bands (provisional):**
 
@@ -178,13 +186,13 @@ See [`docs/dataset_sources.md`](docs/dataset_sources.md) for download instructio
 
 | Phase | Description | Status |
 |-------|-------------|--------|
-| 0 | Setup, config, GDI core, unit tests | 🟡 In progress |
-| 1 | Data preparation and class mapping | ⬜ Planned |
-| 2 | Bengaluru data collection | ⬜ Planned |
-| 3 | YOLO11 training and evaluation | ⬜ Planned |
-| 4 | GDI pipeline and validation | ⬜ Planned |
-| 5 | Mapping and Streamlit dashboard | ⬜ Planned |
-| 6 | Integration and final evaluation | ⬜ Planned |
+| 0 | Setup, config, GDI core, unit tests | ✅ Complete |
+| 1 | Data preparation and class mapping | 🟡 In progress (~85%; conversion/data.yaml pending) |
+| 2 | Bengaluru data collection | ⬜ Not started |
+| 3 | YOLO11 training and evaluation | ⬜ Not started |
+| 4 | GDI pipeline and validation | 🟡 Implementation present; validation pending |
+| 5 | Mapping and Streamlit dashboard | 🟡 Implemented locally; blurring/tests pending |
+| 6 | Integration and final evaluation | ⬜ Not started |
 
 ---
 
@@ -203,6 +211,8 @@ See [`docs/dataset_sources.md`](docs/dataset_sources.md) for download instructio
 
 - GDI grade thresholds are **provisional** and not validated for Indian roads.
 - Frame-level sampling does **not guarantee unique item counts** — the same item may appear in multiple sampled frames.
+- `N` counts only unique individual litter items; piles and trash bins are reported separately.
+- Pretrained COCO weights do not reliably detect project-specific classes such as `pile` and `trash_bin`; custom garbage-trained weights are required for those classes.
 - Strip width W is a configurable constant; it must be calibrated for each camera setup.
 - The detector is trained on publicly available datasets; performance on Bengaluru roads may be lower than reported mAP.
 - GPS mapping requires real coordinates; do not fabricate GPS data.

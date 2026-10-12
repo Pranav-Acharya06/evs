@@ -1,0 +1,48 @@
+# =============================================================================
+# civic.yaml — Worker alert rules (Phase 7 demo / Review MVP)
+#
+# When pipeline GDI results cross these thresholds, the system generates
+# in-app "dispatch" records for Bengaluru waste operators and volunteers.
+# This is a simulation stub — no SMS/email is sent until notification service
+# is implemented in full Phase 7.
+# =============================================================================
+
+alerts:
+  enabled: true
+
+  # Authority crew alert when ANY of: grade in list OR GDI >= min_gdi
+  authority:
+    min_gdi: 10.0
+    grades:
+      - "Dirty"
+      - "Very Dirty"
+
+  # Volunteer-visible task when ANY of: grade in list OR GDI >= min_gdi
+  volunteer:
+    min_gdi: 5.0
+    grades:
+      - "Moderate"
+      - "Dirty"
+      - "Very Dirty"
+
+recipients:
+  authority:
+    - id: bswml
+      label: "BSWML — Bangalore Solid Waste Management Ltd."
+      notify_for_grades: ["Dirty", "Very Dirty"]
+    - id: bbmp
+      label: "BBMP — Ward Sanitation Crew"
+      notify_for_grades: ["Dirty", "Very Dirty"]
+    - id: bda
+      label: "BDA — Corridor / Development Zone Maintenance"
+      notify_for_grades: ["Very Dirty"]
+
+  volunteer:
+    - id: nss
+      label: "NSS & Campus Volunteer Units"
+    - id: open
+      label: "Open Community Volunteers (public signup)"
+
+output:
+  alerts_json: "output/worker_alerts.json"
+  alerts_html: "output/worker_alerts.html"
