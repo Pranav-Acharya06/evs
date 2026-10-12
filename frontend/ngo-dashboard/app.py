@@ -6,7 +6,15 @@ import requests
 API_URL = "http://127.0.0.1:8000/summary"
 
 st.set_page_config(page_title="NGO Dashboard", layout="wide")
+
+with st.sidebar:
+    st.markdown("## Workspaces")
+    workspace = st.radio("Choose a workspace", ["NGO Workspace", "EVS Analysis", "BBMP Workspace"], index=0)
+    if workspace == "EVS Analysis":
+        st.info("Open the EVS app to perform image uploads and GDI analysis.")
+
 st.title("🧹 NGO Waste Dashboard")
+st.caption("Volunteer coordination and cleanup prioritisation for community action.")
 
 try:
     response = requests.get(API_URL, timeout=10)

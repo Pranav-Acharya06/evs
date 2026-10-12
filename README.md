@@ -9,16 +9,17 @@
 ## Table of Contents
 
 1. [Project Overview](#project-overview)
-2. [GDI Formula](#gdi-formula)
-3. [Directory Structure](#directory-structure)
-4. [Setup](#setup)
-5. [Running the Tests](#running-the-tests)
-6. [Configuration](#configuration)
-7. [Datasets](#datasets)
-8. [Roadmap](#roadmap)
-9. [Local vs. Colab](#local-vs-colab)
-10. [Limitations and Caveats](#limitations-and-caveats)
-11. [Licence](#licence)
+2. [Architecture and Data Flow](#architecture-and-data-flow)
+3. [GDI Formula](#gdi-formula)
+4. [Directory Structure](#directory-structure)
+5. [Setup](#setup)
+6. [Running the Tests](#running-the-tests)
+7. [Configuration](#configuration)
+8. [Datasets](#datasets)
+9. [Roadmap](#roadmap)
+10. [Local vs. Colab](#local-vs-colab)
+11. [Limitations and Caveats](#limitations-and-caveats)
+12. [Licence](#licence)
 
 ---
 
@@ -34,6 +35,65 @@ This project builds an end-to-end pipeline to:
 
 The project is designed to run inference on a CPU-only Windows laptop.
 Model training requires a GPU and is performed on Google Colab.
+
+---
+
+## Architecture and Data Flow
+
+```mermaid
+flowchart LR
+    A[Roadside image / video capture] --> B[Streamlit dashboard\nEVS / NGO / BBMP UI]
+    B --> C[Backend API\nFastAPI endpoints]
+    C --> D[YOLO11 detector\ntrained litter model]
+    D --> E[Item counting\nclass aggregation]
+    E --> F[GDI calculator\nN, A, grade]
+    F --> G[Segment summary\nJSON / CSV]
+    G --> H[Hotspot map\nFolium / Streamlit map]
+    G --> I[NGO / BBMP prioritisation]
+    G --> J[Alerts / review reports]
+
+    K[Dataset sources\npLitterStreet, TACO, Bengaluru] --> L[COCO to YOLO conversion]
+    L --> M[Training pipeline\nGPU on Colab]
+    M --> N[best.pt weights]
+    N --> D
+
+    style A fill:#1b2f2a,stroke:#6adf7d,color:#fff
+    style B fill:#123124,stroke:#6adf7d,color:#fff
+    style C fill:#0b2d2f,stroke:#6adf7d,color:#fff
+    style D fill:#1d3c2e,stroke:#6adf7d,color:#fff
+    style E fill:#1d3c2e,stroke:#6adf7d,color:#fff
+    style F fill:#173f2b,stroke:#6adf7d,color:#fff
+    style G fill:#173f2b,stroke:#6adf7d,color:#fff
+    style H fill:#1d3c2e,stroke:#6adf7d,color:#fff
+    style I fill:#1d3c2e,stroke:#6adf7d,color:#fff
+    style J fill:#1d3c2e,stroke:#6adf7d,color:#fff
+    style K fill:#0d2d2e,stroke:#7ae3b7,color:#fff
+    style L fill:#0d2d2e,stroke:#7ae3b7,color:#fff
+    style M fill:#0d2d2e,stroke:#7ae3b7,color:#fff
+    style N fill:#0d2d2e,stroke:#7ae3b7,color:#fff
+```
+
+### System pipeline
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant UI as Streamlit UI
+    participant API as FastAPI Service
+    participant Model as YOLO11 Detector
+    participant GDI as GDI Calculator
+    participant Map as Hotspot Map / Reports
+
+    User->>UI: Upload roadside image or video frame
+    UI->>API: Send analysis request
+    API->>Model: Run object detection
+    Model-->>API: Detected litter objects
+    API->>GDI: Count unique items, area, pile/bin details
+    GDI-->>API: GDI score + grade
+    API-->>UI: Segment result JSON
+    UI->>Map: Render hotspot / summary view
+    UI-->>User: GDI, class breakdown, and action summary
+```
 
 ---
 

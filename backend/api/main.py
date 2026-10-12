@@ -10,6 +10,19 @@ from backend.services.waste_service import WasteService
 app = FastAPI(title="EVS Waste Intelligence API", version="0.1.0")
 service = WasteService()
 
+NAV_ITEMS = [
+    {"id": "overview", "label": "Overview"},
+    {"id": "monitoring", "label": "Monitoring"},
+    {"id": "impact", "label": "Impact"},
+    {"id": "pipeline", "label": "Pipeline"},
+]
+
+WORKSPACES = [
+    {"id": "evs", "label": "EVS Analysis"},
+    {"id": "ngo", "label": "NGO Workspace"},
+    {"id": "bbmp", "label": "BBMP Workspace"},
+]
+
 
 class AnalyzeRequest(BaseModel):
     item_counts: Dict[str, int]
@@ -68,4 +81,12 @@ def summary() -> dict:
     return {
         "message": "Waste summary endpoint ready for dashboard integration.",
         "status": "ready",
+    }
+
+
+@app.get("/navigation")
+def navigation() -> dict:
+    return {
+        "views": NAV_ITEMS,
+        "workspaces": WORKSPACES,
     }

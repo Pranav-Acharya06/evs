@@ -6,7 +6,15 @@ import requests
 API_URL = "http://127.0.0.1:8000/health"
 
 st.set_page_config(page_title="SWMBS Dashboard", layout="wide")
+
+with st.sidebar:
+    st.markdown("## Workspaces")
+    workspace = st.radio("Choose a workspace", ["BBMP Workspace", "EVS Analysis", "NGO Workspace"], index=0)
+    if workspace != "BBMP Workspace":
+        st.info("Switch to the relevant workspace to continue operations.")
+
 st.title("🛠️ SWMBS Operations Dashboard")
+st.caption("Dispatch readiness, zone prioritisation, and cleanup assignment tracking.")
 
 try:
     response = requests.get(API_URL, timeout=10)
