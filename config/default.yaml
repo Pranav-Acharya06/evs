@@ -79,9 +79,8 @@ detector:
   model_variant: "yolo11n"
 
   # Path to weights file, relative to project root.
-  # Use "yolo11n.pt" to download Ultralytics pretrained COCO weights.
-  # Use a path like "weights/runs/train/exp/weights/best.pt" for fine-tuned weights.
-  weights_path: "yolo11n.pt"
+  # Use the completed local training run for fine-tuned inference weights.
+  weights_path: "weights/runs/full_train/weights/best.pt"
 
   # Inference confidence threshold (0.0 – 1.0)
   confidence_threshold: 0.35

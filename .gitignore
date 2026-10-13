@@ -13,6 +13,8 @@ weights/
 *.pth
 *.onnx
 *.engine
+/best.status.json
+/last.status.json
 
 # ─── Secrets & environment ───────────────────────────────────────────────────
 .env
