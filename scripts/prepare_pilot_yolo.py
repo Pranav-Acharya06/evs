@@ -34,29 +34,18 @@ if str(ROOT) not in sys.path:
 
 from src.dataset_prep import (
     CANONICAL_CLASSES,
-    build_pilot_coco_subset,
+    build_coco_to_canonical_map,
     convert_coco_to_yolo,
     generate_data_yaml,
+    load_class_map,
     load_coco_annotations,
-    select_pilot_images,
 )
 
 
-def _build_mapping() -> dict[int, int]:
-    """Use the verified pLitterStreet mapping from config/dataset_classes.yaml."""
-    # This keeps training labels aligned with the native dataset taxonomy.
-    return {
-        1: 0,  # litter
-        2: 1,  # pile
-        3: 2,  # face_mask
-        4: 3,  # trash_bin
-        5: 4,  # plastic_bag
-        6: 5,  # bottle
-        7: 6,  # cup
-        8: 7,  # rope
-        9: 8,  # sachet
-        10: 9,  # straw
-    }
+def _build_mapping(coco_data: dict) -> dict[int, int | None]:
+    """Build category mapping from config/dataset_classes.yaml."""
+    class_map_cfg = load_class_map(ROOT / "config" / "dataset_classes.yaml")
+    return build_coco_to_canonical_map(coco_data, "plitterstreet", class_map_cfg)
 
 
 def parse_args() -> argparse.Namespace:
@@ -80,7 +69,6 @@ def main() -> None:
 
     output_dir = args.output_dir
     output_dir.mkdir(parents=True, exist_ok=True)
-    map_for_training = _build_mapping()
 
     split_stats = {}
     for split_name, ann_path in {
@@ -91,6 +79,7 @@ def main() -> None:
         if ann_path is None:
             continue
         coco_data = load_coco_annotations(ann_path)
+        map_for_training = _build_mapping(coco_data)
         stats = convert_coco_to_yolo(
             coco_data,
             image_source_dir=args.images_dir,
@@ -98,6 +87,7 @@ def main() -> None:
             category_id_to_canonical=map_for_training,
             split=split_name,
             max_images=args.max_images,
+            filename_prefix="pl_",
         )
         split_stats[split_name] = stats
 

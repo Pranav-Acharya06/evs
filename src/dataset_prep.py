@@ -48,16 +48,15 @@ logger = logging.getLogger(__name__)
 
 # Canonical class list — must match config/dataset_classes.yaml
 CANONICAL_CLASSES: list[str] = [
-    "plastic_bottle",   # 0
-    "plastic_bag",      # 1
-    "food_wrapper",     # 2
-    "can",              # 3
-    "paper",            # 4
-    "glass_bottle",     # 5
-    "organic_waste",    # 6
-    "styrofoam",        # 7
-    "cigarette_butt",   # 8
-    "other_trash",      # 9
+    "plastic",         # 0
+    "paper",           # 1
+    "cardboard",       # 2
+    "glass",           # 3
+    "metal",           # 4
+    "biodegradable",   # 5
+    "pile",            # 6
+    "trash_bin",       # 7
+    "other_litter",    # 8
 ]
 
 NUM_CLASSES = len(CANONICAL_CLASSES)
@@ -324,19 +323,21 @@ def build_coco_to_canonical_map(
     result: dict[int, Optional[int]] = {}
     unmapped: list[str] = []
 
+    fallback_id = CANONICAL_CLASSES.index("other_litter")
     for cat_name, cat_id in coco_categories.items():
         if cat_name in name_to_canonical:
             result[cat_id] = name_to_canonical[cat_name]
         else:
             unmapped.append(cat_name)
-            result[cat_id] = 9  # default → other_trash
+            result[cat_id] = fallback_id  # default → other_litter
 
     if unmapped:
         logger.warning(
             "The following %d classes from '%s' are not in the mapping "
-            "and will be assigned to 'other_trash' (id=9):\n  %s",
+            "and will be assigned to 'other_litter' (id=%d):\n  %s",
             len(unmapped),
             source_name,
+            fallback_id,
             "\n  ".join(unmapped),
         )
 
@@ -406,6 +407,7 @@ def convert_coco_to_yolo(
     category_id_to_canonical: dict[int, Optional[int]],
     split: str = "train",
     max_images: Optional[int] = None,
+    filename_prefix: str = "",
 ) -> dict:
     """
     Convert a COCO-annotated dataset to YOLO directory format.
@@ -473,6 +475,10 @@ def convert_coco_to_yolo(
         img_meta = image_lookup[img_id]
         file_name = img_meta["file_name"]
         src_img = image_source_dir / file_name
+        if not src_img.exists():
+            alt_img = image_source_dir / Path(file_name).name
+            if alt_img.exists():
+                src_img = alt_img
 
         if not src_img.exists():
             logger.debug("Image not found, skipping: %s", src_img)
@@ -502,12 +508,13 @@ def convert_coco_to_yolo(
             yolo_lines.append(f"{canonical_id} {cx:.6f} {cy:.6f} {w:.6f} {h:.6f}")
             stats["annotations_converted"] += 1
 
-        # Copy image
-        dst_img = img_dir / src_img.name
+        # Copy image with optional prefix so merged datasets never collide
+        out_name = f"{filename_prefix}{src_img.name}" if filename_prefix else src_img.name
+        dst_img = img_dir / out_name
         shutil.copy2(src_img, dst_img)
 
         # Write label file (empty file = background image, which is valid)
-        stem = src_img.stem
+        stem = dst_img.stem
         lbl_file = lbl_dir / f"{stem}.txt"
         lbl_file.write_text("\n".join(yolo_lines), encoding="utf-8")
 

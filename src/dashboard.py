@@ -227,7 +227,7 @@ def main():
             st.stop()
 
         image_rgb = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2RGB)
-        st.image(image_rgb, caption="Original image", use_column_width=True)
+        st.image(image_rgb, caption="Original image", width="stretch")
 
     # ── Run pipeline ──────────────────────────────────────────────────────
     run_button = st.button("🚀 Run GDI Analysis", type="primary", use_container_width=True)
@@ -272,7 +272,7 @@ def main():
         st.subheader("🔍 Annotated Detections")
         annotated_bgr = _annotate_image(image_bgr, detections)
         annotated_rgb = cv2.cvtColor(annotated_bgr, cv2.COLOR_BGR2RGB)
-        st.image(annotated_rgb, caption=f"{len(detections)} detections", use_column_width=True)
+        st.image(annotated_rgb, caption=f"{len(detections)} detections", width="stretch")
 
     st.divider()
 
