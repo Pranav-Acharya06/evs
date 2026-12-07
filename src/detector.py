@@ -193,6 +193,7 @@ class Detector:
                 continue
             names = result.names  # dict[int, str]
             boxes = result.boxes
+            is_coco_model = len(names) == 80
 
             for i in range(len(boxes)):
                 cls_id = int(boxes.cls[i].item())
@@ -200,7 +201,7 @@ class Detector:
                 conf = float(boxes.conf[i].item())
                 xyxy = tuple(float(v) for v in boxes.xyxy[i].tolist())
 
-                if self._garbage_only:
+                if self._garbage_only and is_coco_model:
                     if raw_name in _COCO_EXCLUDE:
                         continue
                     unified_name = _COCO_GARBAGE_MAP.get(raw_name, raw_name)
@@ -213,7 +214,7 @@ class Detector:
                     raw_class_name=raw_name,
                     confidence=conf,
                     bbox_xyxy=xyxy,
-                    source_class="coco_proxy" if self._garbage_only else "trained",
+                    source_class="coco_proxy" if (self._garbage_only and is_coco_model) else "trained",
                 )
                 detections.append(det)
 

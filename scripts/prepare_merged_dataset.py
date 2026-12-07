@@ -43,9 +43,12 @@ from src.dataset_prep import (  # noqa: E402
     CANONICAL_CLASSES,
     build_coco_to_canonical_map,
     convert_coco_to_yolo,
+    filter_clean_coco_subset,
     generate_data_yaml,
     load_class_map,
     load_coco_annotations,
+    merge_yolo_dataset,
+    split_coco_dataset,
 )
 
 logging.basicConfig(
@@ -157,12 +160,91 @@ def prepare_keremberke(
     return stats_by_split
 
 
+def prepare_taco_hf(
+    taco_dir: Path,
+    output_dir: Path,
+    class_map_cfg: dict,
+    *,
+    skip_download: bool = False,
+    max_per_split: Optional[int] = None,
+) -> Dict[str, dict]:
+    """Download & convert RandyHuynh5815/TACO-Waste-Recognition (1,500 outdoor imgs)."""
+    if not skip_download:
+        try:
+            from huggingface_hub import snapshot_download
+        except ImportError as exc:
+            raise ImportError(
+                "huggingface_hub is required for --include-taco. Run: pip install huggingface_hub"
+            ) from exc
+
+        logger.info("Fetching TACO dataset from Hugging Face (1,500 outdoor litter imgs)...")
+        snapshot_download(
+            repo_id="RandyHuynh5815/TACO-Waste-Recognition",
+            repo_type="dataset",
+            local_dir=str(taco_dir),
+        )
+
+    ann_path = taco_dir / "annotations.json"
+    if not ann_path.exists():
+        raise FileNotFoundError(f"TACO annotations.json not found in {taco_dir}")
+
+    coco_data = load_coco_annotations(ann_path)
+    mapping = build_coco_to_canonical_map(coco_data, "taco", class_map_cfg)
+    splits = split_coco_dataset(coco_data, train_ratio=0.8, val_ratio=0.1, seed=42)
+
+    stats_by_split: Dict[str, dict] = {}
+    for split_name, split_coco in splits.items():
+        stats_by_split[split_name] = convert_coco_to_yolo(
+            split_coco,
+            image_source_dir=taco_dir,
+            output_dir=output_dir,
+            category_id_to_canonical=mapping,
+            split=split_name,
+            max_images=max_per_split,
+            filename_prefix="taco_",
+        )
+    return stats_by_split
+
+
+def merge_roboflow_exports(
+    roboflow_dir: Path,
+    output_dir: Path,
+    class_map_cfg: dict,
+) -> Dict[str, dict]:
+    """Auto-merge any Roboflow YOLO zips or folders placed under data/raw/roboflow/."""
+    if not roboflow_dir.exists():
+        return {}
+
+    synonyms = class_map_cfg.get("roboflow_synonyms", {})
+    extracted_root = roboflow_dir / "_extracted"
+    for zf_path in sorted(roboflow_dir.glob("*.zip")):
+        target = extracted_root / zf_path.stem
+        if not (target / "data.yaml").exists():
+            target.mkdir(parents=True, exist_ok=True)
+            logger.info("Extracting Roboflow zip: %s", zf_path.name)
+            with zipfile.ZipFile(zf_path, "r") as zf:
+                zf.extractall(target)
+
+    merged: Dict[str, dict] = {}
+    candidate_dirs = [p.parent for p in roboflow_dir.rglob("data.yaml")]
+    for idx, ds_dir in enumerate(sorted(set(candidate_dirs))):
+        prefix = f"rf{idx}_{ds_dir.name[:12]}_"
+        counts = merge_yolo_dataset(
+            ds_dir, output_dir, synonyms, prefix=prefix
+        )
+        if counts:
+            merged[ds_dir.name] = counts
+            logger.info("Merged Roboflow export '%s': %s", ds_dir.name, counts)
+    return merged
+
+
 def merge_plitterstreet(
     plitter_dir: Path,
     output_dir: Path,
     class_map_cfg: dict,
     *,
     max_per_split: Optional[int] = None,
+    clean_only: bool = True,
 ) -> Dict[str, dict]:
     """Convert any available pLitterStreet images into the merged YOLO folder."""
     images_dir = plitter_dir / "images"
@@ -171,6 +253,7 @@ def merge_plitterstreet(
         logger.info("No pLitterStreet images found in %s — skipping.", images_dir)
         return {}
 
+    target_classes = {"plastic bag", "bottle", "sachet", "pile", "trash bin", "cup", "straw"}
     stats_by_split: Dict[str, dict] = {}
     for split_name, ann_file in {
         "train": splits_dir / "annotations_train.json",
@@ -180,6 +263,18 @@ def merge_plitterstreet(
         if not ann_file.exists():
             continue
         coco_data = load_coco_annotations(ann_file)
+        if clean_only:
+            coco_data = filter_clean_coco_subset(
+                coco_data,
+                include_classes=target_classes,
+                exclude_classes={"litter"},
+                max_images=max_per_split,
+            )
+            logger.info(
+                "pLitterStreet [%s] clean filter kept %d images.",
+                split_name,
+                len(coco_data["images"]),
+            )
         mapping = build_coco_to_canonical_map(
             coco_data, "plitterstreet", class_map_cfg
         )
@@ -194,6 +289,84 @@ def merge_plitterstreet(
         )
 
     return stats_by_split
+
+
+def prepare_taco_hf(
+    taco_dir: Path,
+    output_dir: Path,
+    class_map_cfg: dict,
+    *,
+    skip_download: bool = False,
+    max_per_split: Optional[int] = None,
+) -> Dict[str, dict]:
+    """Download & convert RandyHuynh5815/TACO-Waste-Recognition (1,500 outdoor imgs)."""
+    if not skip_download:
+        try:
+            from huggingface_hub import snapshot_download
+        except ImportError as exc:
+            raise ImportError(
+                "huggingface_hub is required for --include-taco. Run: pip install huggingface_hub"
+            ) from exc
+
+        logger.info("Fetching TACO dataset from Hugging Face (1,500 outdoor litter imgs)...")
+        snapshot_download(
+            repo_id="RandyHuynh5815/TACO-Waste-Recognition",
+            repo_type="dataset",
+            local_dir=str(taco_dir),
+        )
+
+    ann_path = taco_dir / "annotations.json"
+    if not ann_path.exists():
+        raise FileNotFoundError(f"TACO annotations.json not found in {taco_dir}")
+
+    coco_data = load_coco_annotations(ann_path)
+    mapping = build_coco_to_canonical_map(coco_data, "taco", class_map_cfg)
+    splits = split_coco_dataset(coco_data, train_ratio=0.8, val_ratio=0.1, seed=42)
+
+    stats_by_split: Dict[str, dict] = {}
+    for split_name, split_coco in splits.items():
+        stats_by_split[split_name] = convert_coco_to_yolo(
+            split_coco,
+            image_source_dir=taco_dir,
+            output_dir=output_dir,
+            category_id_to_canonical=mapping,
+            split=split_name,
+            max_images=max_per_split,
+            filename_prefix="taco_",
+        )
+    return stats_by_split
+
+
+def merge_roboflow_exports(
+    roboflow_dir: Path,
+    output_dir: Path,
+    class_map_cfg: dict,
+) -> Dict[str, dict]:
+    """Auto-merge any Roboflow YOLO zips or folders placed under data/raw/roboflow/."""
+    if not roboflow_dir.exists():
+        return {}
+
+    synonyms = class_map_cfg.get("roboflow_synonyms", {})
+    extracted_root = roboflow_dir / "_extracted"
+    for zf_path in sorted(roboflow_dir.glob("*.zip")):
+        target = extracted_root / zf_path.stem
+        if not (target / "data.yaml").exists():
+            target.mkdir(parents=True, exist_ok=True)
+            logger.info("Extracting Roboflow zip: %s", zf_path.name)
+            with zipfile.ZipFile(zf_path, "r") as zf:
+                zf.extractall(target)
+
+    merged: Dict[str, dict] = {}
+    candidate_dirs = [p.parent for p in roboflow_dir.rglob("data.yaml")]
+    for idx, ds_dir in enumerate(sorted(set(candidate_dirs))):
+        prefix = f"rf{idx}_{ds_dir.name[:12]}_"
+        counts = merge_yolo_dataset(
+            ds_dir, output_dir, synonyms, prefix=prefix
+        )
+        if counts:
+            merged[ds_dir.name] = counts
+            logger.info("Merged Roboflow export '%s': %s", ds_dir.name, counts)
+    return merged
 
 
 def merge_custom_yolo(
@@ -272,6 +445,34 @@ def parse_args(argv=None) -> argparse.Namespace:
         help="Use already-downloaded archives instead of fetching from Hugging Face.",
     )
     parser.add_argument(
+        "--include-taco",
+        action="store_true",
+        help="Also download & merge TACO outdoor litter dataset (1,500 imgs) from Hugging Face.",
+    )
+    parser.add_argument(
+        "--taco-dir",
+        type=Path,
+        default=ROOT / "data" / "raw" / "taco_hf",
+        help="Directory to cache TACO Hugging Face download.",
+    )
+    parser.add_argument(
+        "--roboflow-dir",
+        type=Path,
+        default=ROOT / "data" / "raw" / "roboflow",
+        help="Directory containing Roboflow YOLO .zip exports or extracted folders.",
+    )
+    parser.add_argument(
+        "--max-keremberke-per-split",
+        type=int,
+        default=None,
+        help="Optional cap per split on keremberke (useful for balanced fine-tuning).",
+    )
+    parser.add_argument(
+        "--plitter-include-generic",
+        action="store_true",
+        help="Include generic 'litter' (73.9%%) images from pLitterStreet instead of clean subset.",
+    )
+    parser.add_argument(
         "--clean",
         action="store_true",
         help="Remove existing images/ and labels/ in --output-dir before converting.",
@@ -297,13 +498,26 @@ def main(argv=None) -> int:
         output_dir,
         class_map_cfg,
         skip_download=args.skip_download,
-        max_per_split=args.max_per_split,
+        max_per_split=args.max_keremberke_per_split or args.max_per_split,
     )
+    taco_stats = (
+        prepare_taco_hf(
+            args.taco_dir,
+            output_dir,
+            class_map_cfg,
+            skip_download=args.skip_download,
+            max_per_split=args.max_per_split,
+        )
+        if args.include_taco
+        else {}
+    )
+    rf_stats = merge_roboflow_exports(args.roboflow_dir, output_dir, class_map_cfg)
     pl_stats = merge_plitterstreet(
         args.plitter_dir,
         output_dir,
         class_map_cfg,
         max_per_split=args.max_per_split,
+        clean_only=not args.plitter_include_generic,
     )
     custom_stats = merge_custom_yolo(args.custom_dir, output_dir)
 
@@ -319,6 +533,8 @@ def main(argv=None) -> int:
         "canonical_classes": CANONICAL_CLASSES,
         "data_yaml": str(yaml_path),
         "keremberke_garbage": kb_stats,
+        "taco": taco_stats,
+        "roboflow": rf_stats,
         "plitterstreet": pl_stats,
         "custom_bengaluru": custom_stats,
     }

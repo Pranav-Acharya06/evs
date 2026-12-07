@@ -252,6 +252,138 @@ def build_pilot_coco_subset(coco_data: dict, image_ids: list[int]) -> dict:
     }
 
 
+def filter_clean_coco_subset(
+    coco_data: dict,
+    *,
+    include_classes: set[str],
+    exclude_classes: Optional[set[str]] = None,
+    max_images: Optional[int] = None,
+) -> dict:
+    """Keep only COCO images containing *include_classes* and zero *exclude_classes*.
+
+    Prevents generic catch-all classes (e.g. pLitterStreet's ``litter`` which
+    makes up 73.9% of boxes) from flooding fine-grained training splits.
+    """
+    categories = {cat["id"]: cat["name"] for cat in coco_data.get("categories", [])}
+    excluded = exclude_classes or set()
+
+    labels_by_image: dict[int, set[str]] = defaultdict(set)
+    for ann in coco_data.get("annotations", []):
+        cat_name = categories.get(ann.get("category_id"))
+        if cat_name:
+            labels_by_image[ann["image_id"]].add(cat_name)
+
+    selected_ids = [
+        img_id
+        for img_id, names in labels_by_image.items()
+        if (names & include_classes) and not (names & excluded)
+    ]
+    selected_ids.sort()
+    if max_images is not None:
+        selected_ids = selected_ids[:max_images]
+
+    return build_pilot_coco_subset(coco_data, selected_ids)
+
+
+def split_coco_dataset(
+    coco_data: dict,
+    *,
+    train_ratio: float = 0.8,
+    val_ratio: float = 0.1,
+    seed: int = 42,
+) -> dict[str, dict]:
+    """Deterministically split a single COCO dataset into train/val/test dicts."""
+    image_ids = [img["id"] for img in coco_data.get("images", [])]
+    rng = random.Random(seed)
+    rng.shuffle(image_ids)
+
+    n_total = len(image_ids)
+    n_train = int(n_total * train_ratio)
+    n_val = int(n_total * val_ratio)
+
+    return {
+        "train": build_pilot_coco_subset(coco_data, image_ids[:n_train]),
+        "val": build_pilot_coco_subset(coco_data, image_ids[n_train : n_train + n_val]),
+        "test": build_pilot_coco_subset(coco_data, image_ids[n_train + n_val :]),
+    }
+
+
+def merge_yolo_dataset(
+    source_dir: Path,
+    output_dir: Path,
+    synonym_map: dict[str, int],
+    *,
+    prefix: str = "rf_",
+    fallback_id: Optional[int] = None,
+) -> dict[str, int]:
+    """Remap an exported YOLO dataset (e.g. Roboflow) into canonical IDs 0-8."""
+    data_yaml = source_dir / "data.yaml"
+    if not data_yaml.exists():
+        raise FileNotFoundError(f"data.yaml not found in YOLO dataset: {source_dir}")
+
+    meta = yaml.safe_load(data_yaml.read_text(encoding="utf-8")) or {}
+    raw_names = meta.get("names", [])
+    if isinstance(raw_names, dict):
+        src_names = {int(k): str(v) for k, v in raw_names.items()}
+    else:
+        src_names = {idx: str(name) for idx, name in enumerate(raw_names)}
+
+    default_id = (
+        fallback_id
+        if fallback_id is not None
+        else CANONICAL_CLASSES.index("other_litter")
+    )
+    normalized_synonyms = {k.lower().strip(): int(v) for k, v in synonym_map.items()}
+    id_remap: dict[int, int] = {}
+    for src_id, src_name in src_names.items():
+        key = src_name.lower().strip()
+        id_remap[src_id] = normalized_synonyms.get(key, default_id)
+
+    split_aliases = {"train": "train", "valid": "val", "val": "val", "test": "test"}
+    image_exts = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
+    merged_counts: dict[str, int] = {}
+
+    for src_split, dst_split in split_aliases.items():
+        src_img_dir = source_dir / src_split / "images"
+        src_lbl_dir = source_dir / src_split / "labels"
+        if not src_img_dir.exists():
+            src_img_dir = source_dir / "images" / src_split
+            src_lbl_dir = source_dir / "labels" / src_split
+        if not src_img_dir.exists():
+            continue
+
+        dst_img_dir = output_dir / "images" / dst_split
+        dst_lbl_dir = output_dir / "labels" / dst_split
+        dst_img_dir.mkdir(parents=True, exist_ok=True)
+        dst_lbl_dir.mkdir(parents=True, exist_ok=True)
+
+        count = 0
+        for img_path in sorted(src_img_dir.iterdir()):
+            if img_path.suffix.lower() not in image_exts:
+                continue
+            lbl_path = src_lbl_dir / f"{img_path.stem}.txt"
+            remapped_lines: list[str] = []
+            if lbl_path.exists():
+                for line in lbl_path.read_text(encoding="utf-8").splitlines():
+                    parts = line.strip().split()
+                    if len(parts) < 5:
+                        continue
+                    new_cls = id_remap.get(int(parts[0]), default_id)
+                    remapped_lines.append(" ".join([str(new_cls), *parts[1:]]))
+
+            out_stem = f"{prefix}{img_path.stem}"
+            shutil.copy2(img_path, dst_img_dir / f"{out_stem}{img_path.suffix}")
+            (dst_lbl_dir / f"{out_stem}.txt").write_text(
+                "\n".join(remapped_lines), encoding="utf-8"
+            )
+            count += 1
+
+        if count:
+            merged_counts[dst_split] = merged_counts.get(dst_split, 0) + count
+
+    return merged_counts
+
+
 # ---------------------------------------------------------------------------
 # Class remapping
 # ---------------------------------------------------------------------------
@@ -509,7 +641,8 @@ def convert_coco_to_yolo(
             stats["annotations_converted"] += 1
 
         # Copy image with optional prefix so merged datasets never collide
-        out_name = f"{filename_prefix}{src_img.name}" if filename_prefix else src_img.name
+        safe_rel = Path(file_name).as_posix().replace("/", "_")
+        out_name = f"{filename_prefix}{safe_rel}" if filename_prefix else src_img.name
         dst_img = img_dir / out_name
         shutil.copy2(src_img, dst_img)
 

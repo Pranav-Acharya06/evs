@@ -11,12 +11,12 @@
 
 | Layer | Files | Status |
 |---|---|---|
-| **Core CV & GDI** | `src/config_loader.py`, `video_processor.py`, `detector.py`, `item_counter.py`, `gps_processor.py`, `gdi_calculator.py` | ✅ Working (`96` unit tests pass) |
-| **Outputs & Alerts** | `src/map_generator.py`, `reporter.py`, `dashboard.py`, `alert_engine.py`, `waste_analytics.py` | ✅ Working locally (local JSON/HTML alerts; basic Dry/Wet/E-waste split) |
-| **Data Prep** | `src/dataset_prep.py`, `scripts/download_*.py`, `prepare_pilot_yolo.py` | 🟡 Scripts ready; `data/processed/` & `data/pilot/` images are empty |
-| **Model Weights** | `yolo11n.pt` (stock COCO 5.35 MB) | ❌ **Needs replacement** — live test showed `0` detections on roadside wrappers and `2` on an overflowing bin (`src/trainer.py` is a stub) |
+| **Core CV & GDI** | `src/config_loader.py`, `video_processor.py`, `detector.py`, `item_counter.py`, `gps_processor.py`, `gdi_calculator.py` | ✅ Working (`102` unit tests pass) |
+| **Outputs & Alerts** | `src/map_generator.py`, `reporter.py`, `dashboard.py`, `alert_engine.py`, `waste_analytics.py` | ✅ Working locally (`Single Photo 5m` mode + `width="stretch"` fixed) |
+| **Data Prep** | `src/dataset_prep.py`, `scripts/prepare_merged_dataset.py`, `autolabel_custom.py`, `02_yolo11_training.ipynb` | ✅ Ready (merged HF converter + clean `pLitterStreet` filter + auto-prelabeler) |
+| **Model Weights** | `weights/runs/litter_v1/weights/best.pt` (5.5 MB, 9 classes) | 🟡 Baseline v1 trained on `keremberke` (val mAP50 `0.538` / test `0.449`); detects trash on dumps (`10` items), needs Indian plastic-bag & `pile` fine-tune |
 | **API & Role UIs** | `backend/api/main.py`, `backend/services/waste_service.py`, `frontend/web/`, `frontend/swmbs-dashboard/`, `frontend/ngo-dashboard/` | 🟡 Scaffolds only (hardcoded demo rows, no DB, no auth, no image upload endpoint yet) |
-| **Stubs** | `src/trainer.py`, `src/validator.py`, `scripts/export_report.py` | ⬜ Placeholders (2–3 lines each) |
+| **Stubs** | `src/validator.py`, `scripts/export_report.py` | ⬜ Placeholders (`src/trainer.py` populated from `origin/main`) |
 
 ---
 
@@ -70,26 +70,27 @@ BBMP Officer Dashboard (with Login)
 
 ---
 
-## 5. Dataset Strategy (Fix Detection First)
+## 5. Dataset Strategy (No Manual Collection Needed)
 
 | Dataset | Format & Size | Role |
 |---|---|---|
-| **`keremberke/garbage-object-detection`** *(Recommended #1)* | YOLO / COCO, **10,464 imgs** (CC BY 4.0) | Provides `biodegradable`, `cardboard`, `glass`, `metal`, `paper`, `plastic` — directly separates **Dry vs. Wet/Biodegradable** and **Degradable vs. Non-degradable** |
-| **pLitterStreet** | COCO JSON, ~13k street imgs (CC BY 4.0) | Street-level perspective + `pile`, `trash_bin`, `sachet`, `plastic_bag`, `bottle` |
-| **TACO** | COCO JSON, ~1,500+ imgs (CC BY 4.0) | Fine-grained litter in context |
-| **Custom Bengaluru** | YOLO, 200–500 local photos | Local Indian road domain (sachets, food packets, dusty roads, mixed piles) |
+| **`keremberke/garbage-object-detection`** *(Trained v1)* | YOLO / COCO, **10,464 imgs** (CC BY 4.0) | Provides `biodegradable`, `cardboard`, `glass`, `metal`, `paper`, `plastic` — separates **Dry vs. Wet/Biodegradable** & **Degradable vs. Non-degradable** |
+| **Domestic Trash Dataset (DataCluster Labs, India)** *(Recommended Indian data)* | Roboflow / Kaggle, **9,000+ Indian imgs** | Real Indian urban/rural roadside garbage across 2,000+ locations — replaces manual photo collection |
+| **GarbagePile / Trash Bag (Roboflow Universe & Kaggle)** *(Recommended pile/bag add-on)* | YOLO native | Outdoor **garbage piles/dumps** (`pile`) & **colored plastic/trash bags** (`plastic`) — fixes `paper` vs `plastic` confusion |
+| **pLitterStreet (Clean Subset)** | COCO JSON, **1,096 clean imgs** (CC BY 4.0) | Street-level `plastic bag`, `pile`, `sachet`, `bottle`, `trash bin` without the 73.9% generic `"litter"` flood |
 
 ---
 
 ## 6. Execution Milestones (Only What Matters Now)
 
-### Milestone 1 — Fix Stage 1 Object Detection *(Immediate Priority)*
-- [ ] `M1.1` Download `keremberke/garbage-object-detection` + `pLitterStreet` pilot subset; unify classes in `config/dataset_classes.yaml` and export `data/processed/data.yaml`.
-- [ ] `M1.2` Fine-tune **YOLO11n / YOLO11s** on Google Colab (`50+` epochs); save `best.pt` to `weights/runs/` and point `config/default.yaml` to it.
-- [ ] `M1.3` Re-test on the sample photos that failed with COCO weights; collect & annotate 200–300 Bengaluru roadside photos to close local gaps.
+### Milestone 1 — Fix Stage 1 Object Detection *(v1 Done; Fine-Tune Remaining)*
+- [x] `M1.1` Download `keremberke/garbage-object-detection`, unify 9-class taxonomy in `config/dataset_classes.yaml`, and generate `data/processed/data.yaml`.
+- [x] `M1.2` Fine-tune **YOLO11n** on Google Colab (`50` epochs); place `best.pt` at `weights/runs/litter_v1/weights/best.pt` and wire `config/default.yaml`, `detector.py`, and `waste_analytics.py`.
+- [ ] `M1.3` Fine-tune `best.pt` (`20` epochs) with **Indian Domestic Trash (DataCluster Labs)** + **GarbagePile / Trash Bag (Roboflow)** + optional clean **pLitterStreet** subset to fix outdoor plastic bags (`paper` → `plastic`) and `pile` detection.
 
-### Milestone 2 — Tracking, Classification & CRI Engine
-- [ ] `M2.1` Fix `src/dashboard.py` UI polish (`width="stretch"` warning + sidebar layout) and add CRI / degradability charts.
+### Milestone 2 — Tracking, Classification & CRI Engine *(Next)*
+- [x] `M2.1a` Fix `src/dashboard.py` `width="stretch"` warning and add `Single Photo (5 m)` mode so single-image uploads compute realistic GDI.
+- [ ] `M2.1b` Add CRI, degradability (`degradable` vs `non_degradable`), and waste-stream charts to `src/dashboard.py` + fix sidebar layout.
 - [ ] `M2.2` Add SORT/ByteTrack object tracking in `src/item_counter.py` so video frames do not double-count items.
 - [ ] `M2.3` Implement `config/waste_weights.yaml`, `src/waste_taxonomy.py`, and `src/cri_calculator.py`; wire CRI into `SegmentReport`, `reporter.py`, `map_generator.py`, and `alert_engine.py`.
 

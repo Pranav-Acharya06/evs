@@ -57,51 +57,123 @@ plitterstreet:
     "sachet": 0
     "straw": 0
 
-# ── TACO (https://tacodataset.org, CC BY 4.0) ─────────────────────────────────
+# ── TACO (https://tacodataset.org / Hugging Face mirror, CC BY 4.0) ─────────────
+# All 60 verified categories from RandyHuynh5815/TACO-Waste-Recognition
 taco:
-  status: "DRAFT — verify against downloaded annotations.json"
-  source_url: "https://tacodataset.org"
+  status: "VERIFIED — all 60 TACO categories mapped"
+  source_url: "https://huggingface.co/datasets/RandyHuynh5815/TACO-Waste-Recognition"
   annotation_format: "COCO JSON"
   mapping:
-    "Bottle": 0
+    "Aerosol": 4
+    "Aluminium blister pack": 4
+    "Aluminium foil": 4
+    "Battery": 8
+    "Broken glass": 3
+    "Carded blister pack": 0
+    "Cigarette": 8
+    "Clear plastic bottle": 0
+    "Corrugated carton": 2
+    "Crisp packet": 0
+    "Disposable food container": 0
+    "Disposable plastic cup": 0
+    "Drink can": 4
+    "Drink carton": 2
+    "Egg carton": 2
+    "Foam cup": 0
+    "Foam food container": 0
+    "Food Can": 4
+    "Food waste": 5
+    "Garbage bag": 0
+    "Glass bottle": 3
+    "Glass cup": 3
+    "Glass jar": 3
+    "Magazine paper": 1
+    "Meal carton": 2
+    "Metal bottle cap": 4
+    "Metal lid": 4
+    "Normal paper": 1
+    "Other carton": 2
+    "Other plastic": 0
     "Other plastic bottle": 0
     "Other plastic container": 0
-    "Other plastic": 0
-    "Plastic bag & wrapper": 0
+    "Other plastic cup": 0
+    "Other plastic wrapper": 0
+    "Paper bag": 1
+    "Paper cup": 1
+    "Paper straw": 1
+    "Pizza box": 2
+    "Plastic bottle cap": 0
     "Plastic film": 0
+    "Plastic glooves": 0
+    "Plastic lid": 0
     "Plastic straw": 0
     "Plastic utensils": 0
-    "Bottle cap": 0
-    "Cup": 0
-    "Disposable food container": 0
-    "Lid": 0
+    "Plastified paper bag": 1
+    "Polypropylene bag": 0
+    "Pop tab": 4
+    "Rope & strings": 8
+    "Scrap metal": 4
+    "Shoe": 8
+    "Single-use carrier bag": 0
     "Six pack rings": 0
+    "Spread tub": 0
     "Squeezable tube": 0
     "Styrofoam piece": 0
-    "Paper": 1
     "Tissues": 1
-    "Wrapping paper": 1
-    "Normal paper": 1
-    "Paper bag": 1
-    "Drink carton": 2
-    "Meal carton": 2
-    "Corrugated carton": 2
-    "Egg carton": 2
-    "Other carton": 2
-    "Glass bottle": 3
-    "Broken glass": 3
-    "Glass jar": 3
-    "Drink can": 4
-    "Food Can": 4
-    "Aerosol": 4
-    "Pop tab": 4
-    "Scrap metal": 4
-    "Aluminium foil": 4
-    "Food waste": 5
-    "Cigarette": 8
-    "Tobacco - Cigarette": 8
-    "Rope & strings": 8
+    "Toilet tube": 2
+    "Tupperware": 0
     "Unlabeled litter": 8
+    "Wrapping paper": 1
+
+# ── Roboflow Universe YOLO exports (case-insensitive class name synonyms) ─────
+# Used when auto-importing Trash Bag, GarbagePile, or Domestic Trash India exports.
+roboflow_synonyms:
+  plastic: 0
+  plastics: 0
+  plastic_bag: 0
+  plastic bag: 0
+  plastic-bag: 0
+  plastic_bottle: 0
+  plastic bottle: 0
+  bottle: 0
+  trash_bag: 0
+  trash bag: 0
+  trash-bag: 0
+  garbage_bag: 0
+  garbage bag: 0
+  bag: 0
+  polythene: 0
+  wrapper: 0
+  styrofoam: 0
+  paper: 1
+  cardboard: 2
+  carton: 2
+  glass: 3
+  glass_bottle: 3
+  metal: 4
+  can: 4
+  aluminium: 4
+  biodegradable: 5
+  organic: 5
+  food_waste: 5
+  food waste: 5
+  wet_waste: 5
+  pile: 6
+  garbage: 6
+  garbage_pile: 6
+  garbage pile: 6
+  garbage-pile: 6
+  garbagepile: 6
+  waste_pile: 6
+  trash_pile: 6
+  dump: 6
+  trash: 8
+  litter: 8
+  other_litter: 8
+  trash_bin: 7
+  trash bin: 7
+  bin: 7
+  dustbin: 7
 
 # ── Custom Bengaluru (Phase 2 / Milestone 1.3) ────────────────────────────────
 custom_bengaluru:

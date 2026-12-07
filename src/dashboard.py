@@ -162,13 +162,20 @@ def main():
     # ── Sidebar — inputs ─────────────────────────────────────────────────
     with st.sidebar:
         st.header("📐 Segment Geometry")
+        survey_mode = st.radio(
+            "Survey mode",
+            ["Single Photo (5 m)", "Road Segment (100 m)"],
+            index=0,
+            help="Use Single Photo (~5 m footprint) for individual images, or Road Segment (100 m) for full street surveys.",
+        )
+        default_len = 5.0 if survey_mode.startswith("Single Photo") else float(cfg.segments.default_length_m)
         length_m = st.number_input(
             "Segment length L (m)",
-            min_value=float(cfg.segments.min_length_m),
+            min_value=1.0,
             max_value=float(cfg.segments.max_length_m),
-            value=float(cfg.segments.default_length_m),
-            step=10.0,
-            help="Length of the surveyed road section in metres.",
+            value=default_len,
+            step=1.0 if survey_mode.startswith("Single Photo") else 10.0,
+            help="Length of the surveyed road area in metres (~5 m for a single camera frame).",
         )
         width_m = st.number_input(
             "Strip width W (m)",
@@ -194,13 +201,22 @@ def main():
         )
 
         st.divider()
-        st.markdown("""
-        <div class="disclaimer">
-        ⚠️ <b>Provisional model:</b> Using COCO pretrained weights as a proxy.
-        Garbage-class detections are approximate until domain-specific weights
-        are trained.
-        </div>
-        """, unsafe_allow_html=True)
+        weights_label = Path(cfg.detector.weights_path).name
+        is_coco_weights = weights_label.startswith("yolo11")
+        if is_coco_weights:
+            st.markdown("""
+            <div class="disclaimer">
+            ⚠️ <b>Provisional model:</b> Using COCO pretrained weights as a proxy.
+            Garbage-class detections are approximate until domain-specific weights
+            are trained.
+            </div>
+            """, unsafe_allow_html=True)
+        else:
+            st.markdown(f"""
+            <div class="disclaimer">
+            ✅ <b>Trained waste model active:</b> <code>{cfg.detector.weights_path}</code>
+            </div>
+            """, unsafe_allow_html=True)
 
     # ── Image upload ──────────────────────────────────────────────────────
     col_upload, col_result = st.columns([1, 1.2], gap="large")

@@ -79,11 +79,11 @@ detector:
   model_variant: "yolo11n"
 
   # Path to weights file, relative to project root.
-  # Use the completed local training run for fine-tuned inference weights.
-  weights_path: "weights/runs/full_train/weights/best.pt"
+  # Fine-tuned 9-class garbage detection weights trained in Colab.
+  weights_path: "weights/runs/litter_v1/weights/best.pt"
 
   # Inference confidence threshold (0.0 – 1.0)
-  confidence_threshold: 0.35
+  confidence_threshold: 0.25
 
   # Non-maximum suppression IoU threshold
   iou_threshold: 0.45

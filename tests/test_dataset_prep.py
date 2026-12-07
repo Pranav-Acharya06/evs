@@ -6,9 +6,12 @@ from src.dataset_prep import (
     build_coco_to_canonical_map,
     build_pilot_coco_subset,
     convert_coco_to_yolo,
+    filter_clean_coco_subset,
     generate_data_yaml,
     load_class_map,
+    merge_yolo_dataset,
     select_pilot_images,
+    split_coco_dataset,
 )
 
 
@@ -164,3 +167,79 @@ def test_convert_coco_to_yolo_prefix_prevents_filename_collisions(tmp_path):
     assert (out / "images" / "train" / "pl_001.jpg").read_bytes() == b"from_pl"
     assert (out / "labels" / "train" / "kb_001.txt").read_text().startswith("0 ")
     assert (out / "labels" / "train" / "pl_001.txt").read_text().startswith("6 ")
+
+
+def test_filter_clean_coco_subset_excludes_generic_litter():
+    coco = {
+        "images": [
+            {"id": 1, "file_name": "has_litter.jpg", "width": 100, "height": 100},
+            {"id": 2, "file_name": "clean_bag_pile.jpg", "width": 100, "height": 100},
+            {"id": 3, "file_name": "only_litter.jpg", "width": 100, "height": 100},
+        ],
+        "annotations": [
+            {"id": 1, "image_id": 1, "category_id": 1, "bbox": [0, 0, 10, 10]},
+            {"id": 2, "image_id": 1, "category_id": 2, "bbox": [10, 0, 10, 10]},
+            {"id": 3, "image_id": 2, "category_id": 2, "bbox": [0, 0, 10, 10]},
+            {"id": 4, "image_id": 2, "category_id": 3, "bbox": [20, 0, 10, 10]},
+            {"id": 5, "image_id": 3, "category_id": 1, "bbox": [0, 0, 10, 10]},
+        ],
+        "categories": [
+            {"id": 1, "name": "litter"},
+            {"id": 2, "name": "plastic bag"},
+            {"id": 3, "name": "pile"},
+        ],
+    }
+
+    clean = filter_clean_coco_subset(
+        coco,
+        include_classes={"plastic bag", "pile"},
+        exclude_classes={"litter"},
+    )
+    assert [img["id"] for img in clean["images"]] == [2]
+    assert {ann["id"] for ann in clean["annotations"]} == {3, 4}
+
+
+def test_split_coco_and_merge_yolo_roboflow_synonyms(tmp_path):
+    cfg_path = Path(__file__).resolve().parents[1] / "config" / "dataset_classes.yaml"
+    class_map_cfg = load_class_map(cfg_path)
+
+    # Verify TACO mapping has valid canonical IDs and handles crisp packets & food waste
+    taco_coco = {
+        "categories": [
+            {"id": 1, "name": "Crisp packet"},
+            {"id": 2, "name": "Food waste"},
+            {"id": 3, "name": "Styrofoam piece"},
+            {"id": 4, "name": "Drink can"},
+        ]
+    }
+    taco_map = build_coco_to_canonical_map(taco_coco, "taco", class_map_cfg)
+    assert taco_map[1] == CANONICAL_CLASSES.index("plastic")
+    assert taco_map[2] == CANONICAL_CLASSES.index("biodegradable")
+    assert taco_map[3] == CANONICAL_CLASSES.index("plastic")
+    assert taco_map[4] == CANONICAL_CLASSES.index("metal")
+
+    # Verify split_coco_dataset
+    full_coco = {
+        "images": [{"id": i, "file_name": f"{i}.jpg", "width": 100, "height": 100} for i in range(10)],
+        "annotations": [],
+        "categories": [],
+    }
+    splits = split_coco_dataset(full_coco, train_ratio=0.8, val_ratio=0.1, seed=1)
+    assert len(splits["train"]["images"]) == 8
+    assert len(splits["val"]["images"]) == 1
+    assert len(splits["test"]["images"]) == 1
+
+    # Verify Roboflow YOLO export remapping (valid -> val, Trash Bag -> plastic, Garbage -> pile)
+    rf_dir = tmp_path / "roboflow_export"
+    (rf_dir / "valid" / "images").mkdir(parents=True)
+    (rf_dir / "valid" / "labels").mkdir(parents=True)
+    (rf_dir / "data.yaml").write_text("names: ['Trash Bag', 'Garbage Pile']\nnc: 2\n", encoding="utf-8")
+    (rf_dir / "valid" / "images" / "sample.jpg").write_bytes(b"img")
+    (rf_dir / "valid" / "labels" / "sample.txt").write_text("0 0.5 0.5 0.2 0.2\n1 0.3 0.3 0.4 0.4\n", encoding="utf-8")
+
+    out_dir = tmp_path / "merged"
+    counts = merge_yolo_dataset(rf_dir, out_dir, class_map_cfg["roboflow_synonyms"], prefix="rf_")
+    assert counts == {"val": 1}
+    lbl_lines = (out_dir / "labels" / "val" / "rf_sample.txt").read_text(encoding="utf-8").splitlines()
+    assert lbl_lines[0].startswith(f"{CANONICAL_CLASSES.index('plastic')} ")
+    assert lbl_lines[1].startswith(f"{CANONICAL_CLASSES.index('pile')} ")
