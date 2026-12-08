@@ -95,7 +95,8 @@ def _priority(gdi: float, grade: str) -> str:
 
 
 def _needs_authority(report, civic: CivicConfig) -> bool:
-    return report.grade in civic.authority_grades or report.gdi >= civic.authority_min_gdi
+    return (report.grade in civic.authority_grades or report.gdi >= civic.authority_min_gdi
+            or getattr(report, "cri_band", "Low") == "Critical")
 
 
 def _needs_volunteer(report, civic: CivicConfig) -> bool:

@@ -1,0 +1,24 @@
+# Editable CRI taxonomy. Scores are intentionally provisional until field validation.
+defaults:
+  weight: 1.0
+  stream: dry
+  degradable: false
+  pollution_vectors: []
+
+classes:
+  plastic_bottle: {weight: 1.4, stream: dry, degradable: false, pollution_vectors: [microplastics, drain_blockage]}
+  plastic_bag: {weight: 1.6, stream: dry, degradable: false, pollution_vectors: [microplastics, drain_blockage]}
+  bag: {weight: 1.5, stream: dry, degradable: false, pollution_vectors: [microplastics, drain_blockage]}
+  wrapper: {weight: 1.3, stream: dry, degradable: false, pollution_vectors: [microplastics, drain_blockage]}
+  styrofoam: {weight: 1.8, stream: dry, degradable: false, pollution_vectors: [microplastics, drain_blockage]}
+  glass: {weight: 1.8, stream: dry, degradable: false, pollution_vectors: [injury, drain_blockage]}
+  glass_bottle: {weight: 1.8, stream: dry, degradable: false, pollution_vectors: [injury, drain_blockage]}
+  metal: {weight: 1.6, stream: dry, degradable: false, pollution_vectors: [injury, leachate]}
+  paper: {weight: 0.7, stream: dry, degradable: true, pollution_vectors: [drain_blockage]}
+  cardboard: {weight: 0.7, stream: dry, degradable: true, pollution_vectors: [drain_blockage]}
+  biodegradable: {weight: 0.9, stream: wet, degradable: true, pollution_vectors: [disease_vectors, leachate]}
+  food_waste: {weight: 1.2, stream: wet, degradable: true, pollution_vectors: [disease_vectors, leachate]}
+  e_waste: {weight: 2.5, stream: e_waste, degradable: false, pollution_vectors: [toxicity, leachate]}
+  medical_waste: {weight: 3.0, stream: hazardous, degradable: false, pollution_vectors: [toxicity, disease_vectors]}
+  cigarette_butt: {weight: 2.0, stream: hazardous, degradable: false, pollution_vectors: [toxicity, leachate]}
+  pile: {weight: 2.0, stream: dry, degradable: false, pollution_vectors: [drain_blockage, disease_vectors]}

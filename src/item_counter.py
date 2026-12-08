@@ -41,6 +41,11 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
+try:
+    from .tracking import IoUTracker
+except ImportError:
+    from tracking import IoUTracker
+
 logger = logging.getLogger(__name__)
 
 # Classes that are INFRASTRUCTURE (not litter) — excluded from N
@@ -200,6 +205,27 @@ class ItemCounter:
             return self._aggregate_by_map(frame_detections, frame_to_segment)
         else:
             return self._aggregate_by_window(frame_detections, segment_length_frames)
+
+    def count_tracked_segments(
+        self,
+        frame_detections: Dict[int, List],
+        *,
+        segment_length_frames: int,
+        iou_threshold: float = 0.3,
+        max_age: int = 2,
+    ) -> List[SegmentCount]:
+        """Opt-in video aggregation using stable IoU track IDs."""
+        trackers: dict[str, IoUTracker] = {}
+        unique: dict[str, dict[int, object]] = defaultdict(dict)
+        frames: dict[str, list[int]] = defaultdict(list)
+        for frame_id in sorted(frame_detections):
+            segment_id = f"seg_{frame_id // segment_length_frames:04d}"
+            tracker = trackers.setdefault(segment_id, IoUTracker(iou_threshold, max_age))
+            for track_id, detection in tracker.update(frame_detections[frame_id], frame_id):
+                unique[segment_id][track_id] = detection
+            frames[segment_id].append(frame_id)
+        return [self._tally(segment_id, list(unique[segment_id].values()), frames[segment_id])
+                for segment_id in sorted(unique)]
 
     # ------------------------------------------------------------------
     # Internal helpers

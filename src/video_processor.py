@@ -47,6 +47,29 @@ _IMAGE_EXTENSIONS: frozenset[str] = frozenset(
 )
 
 
+def blur_faces_and_plates(image: np.ndarray) -> np.ndarray:
+    """Blur likely faces and licence plates before civic evidence is stored.
+
+    Haar cascades are bundled with OpenCV, so this remains CPU-only and has no
+    effect on the existing sampling pipeline unless explicitly called.
+    """
+    result = image.copy()
+    gray = cv2.cvtColor(result, cv2.COLOR_BGR2GRAY)
+    classifiers = [
+        (cv2.data.haarcascades + "haarcascade_frontalface_default.xml", 1.1, 5),
+        (cv2.data.haarcascades + "haarcascade_russian_plate_number.xml", 1.08, 4),
+    ]
+    for cascade_path, scale, neighbours in classifiers:
+        classifier = cv2.CascadeClassifier(cascade_path)
+        if classifier.empty():
+            continue
+        for x, y, width, height in classifier.detectMultiScale(gray, scale, neighbours):
+            region = result[y:y + height, x:x + width]
+            if region.size:
+                result[y:y + height, x:x + width] = cv2.GaussianBlur(region, (31, 31), 0)
+    return result
+
+
 # ---------------------------------------------------------------------------
 # Data structures
 # ---------------------------------------------------------------------------

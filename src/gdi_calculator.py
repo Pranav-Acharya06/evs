@@ -121,6 +121,12 @@ class SegmentReport:
     grade: str                  # provisional cleanliness grade
     normalization_factor: float  # K (default 20)
 
+    # Optional CRI enrichment. Existing callers remain valid.
+    cri: float = 0.0
+    cri_band: str = "Low"
+    degradable_count: int = 0
+    non_degradable_count: int = 0
+
 
 # ---------------------------------------------------------------------------
 # Default grade bands — matches docs/gdi_definition.md
@@ -291,6 +297,7 @@ def calculate_segment_report(
     strip_width_m: float,
     normalization_factor: float = 20.0,
     grade_bands: Optional[list[GradeBand]] = None,
+    item_counts: Optional[dict[str, int]] = None,
 ) -> SegmentReport:
     """
     Compute the full segment report including GDI and contextual indicators.
@@ -352,6 +359,20 @@ def calculate_segment_report(
     gdi = density * normalization_factor
     grade = assign_grade(gdi, grade_bands)
 
+    cri = 0.0
+    cri_band = "Low"
+    degradable_count = non_degradable_count = 0
+    if item_counts is not None:
+        try:
+            from .cri_calculator import calculate_cri
+        except ImportError:
+            from cri_calculator import calculate_cri
+        cri_result = calculate_cri(item_counts, area)
+        cri = cri_result.cri
+        cri_band = cri_result.band
+        degradable_count = cri_result.degradable_count
+        non_degradable_count = cri_result.non_degradable_count
+
     return SegmentReport(
         segment_id=segment_id,
         segment_length_m=segment_length_m,
@@ -364,6 +385,10 @@ def calculate_segment_report(
         gdi=gdi,
         grade=grade,
         normalization_factor=normalization_factor,
+        cri=cri,
+        cri_band=cri_band,
+        degradable_count=degradable_count,
+        non_degradable_count=non_degradable_count,
     )
 
 

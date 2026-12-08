@@ -207,6 +207,8 @@ def main(argv=None) -> int:
         n_segments = max(1, len(frame_detections))
         if input_type == "image":
             n_segments = 1
+        elif input_type == "video":
+            n_segments = 1
         segments = gps_proc.make_manual_segments(
             n_segments,
             length_m=segment_length_m,
@@ -234,9 +236,14 @@ def main(argv=None) -> int:
         else:
             # Fixed-window mode: one window per segment
             frames_per_seg = max(1, total_frames // len(segments))
-            segment_counts = counter.count_segments(
-                frame_detections, segment_length_frames=frames_per_seg
-            )
+            if input_type == "video":
+                segment_counts = counter.count_tracked_segments(
+                    frame_detections, segment_length_frames=frames_per_seg
+                )
+            else:
+                segment_counts = counter.count_segments(
+                    frame_detections, segment_length_frames=frames_per_seg
+                )
 
     log.info("Counted %d segment(s)", len(segment_counts))
 
@@ -258,6 +265,8 @@ def main(argv=None) -> int:
             trash_bin_count=1 if sc.trash_bin_present else 0,
             segment_length_m=seg_len,
             strip_width_m=strip_width_m,
+            normalization_factor=cfg.gdi.normalization_factor,
+            item_counts=sc.class_breakdown,
         )
         segment_reports.append(report)
         log.info(

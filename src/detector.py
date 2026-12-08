@@ -257,7 +257,12 @@ class Detector:
                     "ultralytics is not installed.  Run: pip install ultralytics"
                 ) from e
 
-            weights = self._cfg.weights_path
+            weights = Path(self._cfg.weights_path)
+            if not weights.is_absolute():
+                project_root = Path(__file__).resolve().parent.parent
+                candidate = project_root / weights
+                legacy = project_root / "weights" / "runs" / "litter_v1" / "weights" / "best.pt"
+                weights = candidate if candidate.exists() else legacy if legacy.exists() else candidate
             logger.info("Loading YOLO model: %s (device=%s)", weights, self._cfg.device)
             self._model = YOLO(weights)
         return self._model

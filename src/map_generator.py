@@ -210,6 +210,7 @@ class MapGenerator:
           <h4 style="margin:0 0 8px 0">{seg.segment_id}</h4>
           <table style="width:100%; border-collapse:collapse; font-size:0.9em">
             <tr><td><b>GDI Score</b></td><td>{report.gdi:.2f}</td></tr>
+            <tr><td><b>CRI</b></td><td>{getattr(report, 'cri', 0.0):.2f} ({getattr(report, 'cri_band', 'Low')})</td></tr>
             <tr><td><b>Grade</b></td>
                 <td><b style="color:{_GRADE_COLORS.get(report.grade,'#555')}">{report.grade}</b></td></tr>
             <tr><td><b>Items (N)</b></td><td>{report.individual_item_count}</td></tr>

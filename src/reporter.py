@@ -58,6 +58,10 @@ _CSV_COLUMNS = [
     "gdi",
     "grade",
     "normalization_factor",
+    "cri",
+    "cri_band",
+    "degradable_count",
+    "non_degradable_count",
 ]
 
 
@@ -176,6 +180,10 @@ class Reporter:
             "gdi":                      round(r.gdi, 4),
             "grade":                    r.grade,
             "normalization_factor":     r.normalization_factor,
+            "cri":                      round(getattr(r, "cri", 0.0), 4),
+            "cri_band":                 getattr(r, "cri_band", "Low"),
+            "degradable_count":         getattr(r, "degradable_count", 0),
+            "non_degradable_count":     getattr(r, "non_degradable_count", 0),
         }
 
     def _build_html(self, reports: List, title: str) -> str:

@@ -378,6 +378,7 @@ def main():
     st.divider()
     st.subheader("♻️ Waste category impacts")
     from src.waste_analytics import WasteType, build_waste_summary
+    from src.cri_calculator import calculate_cri
 
     waste_summary = build_waste_summary(
         item_counts=dict(segment_count.class_breakdown or {}),
@@ -385,6 +386,12 @@ def main():
         strip_width_m=width_m,
         normalization_factor=20.0,
     )
+
+    cri = calculate_cri(dict(segment_count.class_breakdown or {}), waste_summary.area_m2)
+    cri_col1, cri_col2, cri_col3 = st.columns(3)
+    cri_col1.metric("CRI", f"{cri.cri:.2f}")
+    cri_col2.metric("CRI band", cri.band)
+    cri_col3.metric("Degradable / non-degradable", f"{cri.degradable_count} / {cri.non_degradable_count}")
 
     if waste_summary.total_items > 0:
         category_rows = [

@@ -41,8 +41,36 @@ from __future__ import annotations
 import csv
 import logging
 import math
+from pathlib import Path
 from dataclasses import dataclass, field
 from datetime import datetime
+from PIL import ExifTags, Image
+
+
+def extract_exif_gps(image_path: str | Path) -> tuple[float, float] | None:
+    """Return ``(latitude, longitude)`` from EXIF GPS metadata, if present."""
+    image = Image.open(image_path)
+    exif = image.getexif()
+    gps_key = next((key for key, name in ExifTags.TAGS.items() if name == "GPSInfo"), None)
+    if gps_key is None or gps_key not in exif:
+        return None
+    gps = exif.get_ifd(gps_key)
+    values = {ExifTags.GPSTAGS.get(key, key): value for key, value in gps.items()}
+
+    def decimal(value):
+        return float(value[0]) + float(value[1]) / 60 + float(value[2]) / 3600
+
+    try:
+        latitude, longitude = decimal(values["GPSLatitude"]), decimal(values["GPSLongitude"])
+        if values.get("GPSLatitudeRef") in ("S", b"S"):
+            latitude = -latitude
+        if values.get("GPSLongitudeRef") in ("W", b"W"):
+            longitude = -longitude
+        if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+            return None
+        return latitude, longitude
+    except (KeyError, TypeError, ValueError, ZeroDivisionError):
+        return None
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Union
 
