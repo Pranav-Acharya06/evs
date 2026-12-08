@@ -80,7 +80,7 @@ detector:
 
   # Path to weights file, relative to project root.
   # Fine-tuned 9-class garbage detection weights trained in Colab.
-  weights_path: "weights/runs/litter_v1/weights/best.pt"
+  weights_path: "best_fine.pt"
 
   # Inference confidence threshold (0.0 – 1.0)
   confidence_threshold: 0.25

@@ -72,3 +72,11 @@ output/
 .idea/
 *.suo
 *.user
+.local_certs/
+
+# Local civic runtime state and generated evidence
+data/evs.sqlite3
+data/uploads/
+data/profiles/
+.pytest-tmp/
+.ultralytics/
