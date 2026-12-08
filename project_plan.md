@@ -1,6 +1,33 @@
 # Computer Vision-Based Roadside Garbage Density Estimation
 ## Clean Project Plan & Architecture
 
+### Recent completed additions (2026-12-08)
+
+- Added the unified role-based Streamlit entrypoint: `frontend/portal/app.py`.
+- Unified portal workspace access is role-gated: citizens get Citizen/EVS Analysis, BBMP officers get BBMP/EVS Analysis, and NGO volunteers get NGO/EVS Analysis.
+- Existing standalone Citizen, BBMP, NGO, and EVS surfaces remain available as regression and fallback portals.
+- Added SQLite `incident_assignments` history so incidents in `Open` or `Assigned` state can have multiple crews assigned.
+- Assignment is rejected after an incident reaches `Resolved`; a later report creates a new incident and assignment lifecycle.
+- BBMP officers and NGO volunteers can assign and resolve operational incidents; citizen incident lists are scoped to the authenticated citizen.
+- Recommended unified local launch: `streamlit run frontend/portal/app.py --server.port 8502`; FastAPI remains on port `8000`.
+
+### Approved next implementation scope (2026-12-08)
+
+The following civic-workforce and prioritisation features are approved for implementation. They must preserve the existing YOLO, GPS, phone capture, CRI/GDI, incident creation, assignment, and resolution workflows.
+
+- **Verified worker identities:** Add worker profiles for NGO workers and BBMP employees with username, display name, photo, bio, NGO/department, verification state, and opt-in discoverability. Assignments must use internal user IDs, never arbitrary email strings.
+- **Role-specific operations:** NGO workers can claim Open tasks using their verified account; BBMP employees can claim/execute assigned tasks; BBMP officers retain assignment and resolution authority. Resolved incidents cannot be reassigned.
+- **Certificates and badges:** When BBMP resolves an incident, eligible assigned workers receive an automated certificate record and threshold badges. Certificates include worker, NGO/department, incident, ward/location, completion date, BBMP verification, certificate number, and QR verification metadata.
+- **Search, messaging, and notifications:** Add opt-in user/NGO search, incident-scoped conversations, persisted unread/read notifications, BBMP updates, assignment events, resolution events, certificate events, and optional email/Telegram delivery. Private email/phone details are never exposed by search.
+- **Retention policy:** Keep incident metadata and audit history. Delete only resolved image files after a configurable retention period (demo default: 5 days), set `image_path` to null, record deletion time, and never delete active evidence automatically.
+- **Demo employee accounts:** Provide three verified local BBMP employee accounts for demonstrations with a separate employee task view. Real deployments must replace demo credentials.
+- **Priority queues:** Every incident list and map layer shows CRI score/band and sorts active incidents before resolved incidents, then Criticality (Critical → High → Medium → Low), higher CRI, and oldest report. Notifications and SLA indicators use the same priority.
+- **Implementation order:** profiles/roles → assignment ownership → priority sorting → BBMP resolution rewards → notifications → search/messaging → retention cleanup → certificate/badge verification UI.
+
+**Implementation status:** The approved scope is now implemented in the SQLite/API/unified portal pass. Existing citizen capture, GPS, YOLO detection, incident creation, map, BBMP resolution, and standalone dashboard paths were retained. Certificates are currently generated as verifiable database records with QR tokens; a polished downloadable certificate document can be added as a separate UI enhancement.
+
+- **Worker cleanup closeout:** Assigned NGO workers and BBMP employees can generate a short-lived, one-use mobile link for the same camera/GPS/live-detection experience. A submitted cleanup image is checked against the incident geofence, baseline detection count, and same-scene visual similarity. Strong matches can auto-resolve; partial matches remain Assigned for BBMP review; mismatches are rejected. Citizen reporting and the existing BBMP verification workflow remain unchanged.
+
 ### Vision
 1. **Detect & Quantify:** Run YOLO11 on roadside images/videos to estimate the **Garbage Density Index (GDI)** and a multi-factor **Criticality Rate Index (CRI)** (dry vs. wet/organic vs. hazardous, degradable vs. non-degradable, pollution vectors).
 2. **Automate Bengaluru Civic Action:** Let citizens upload waste photo proof (with auto-GPS), route clustered incidents to the right **BBMP Ward**, notify crews via **In-App Dispatch + Email + Telegram**, and auto-close tickets on the Bengaluru map via **AI Before/After verification**.
@@ -14,8 +41,8 @@
 | **Core CV & GDI** | `src/config_loader.py`, `video_processor.py`, `detector.py`, `item_counter.py`, `gps_processor.py`, `gdi_calculator.py` | ✅ Working (`102` unit tests pass) |
 | **Outputs & Alerts** | `src/map_generator.py`, `reporter.py`, `dashboard.py`, `alert_engine.py`, `waste_analytics.py` | ✅ Working locally (`Single Photo 5m` mode + `width="stretch"` fixed) |
 | **Data Prep** | `src/dataset_prep.py`, `scripts/prepare_merged_dataset.py`, `autolabel_custom.py`, `02_yolo11_training.ipynb` | ✅ Ready (merged HF converter + clean `pLitterStreet` filter + auto-prelabeler) |
-| **Model Weights** | `weights/runs/litter_v1/weights/best.pt` (5.5 MB, 9 classes) | 🟡 Baseline v1 trained on `keremberke` (val mAP50 `0.538` / test `0.449`); detects trash on dumps (`10` items), needs Indian plastic-bag & `pile` fine-tune |
-| **API & Role UIs** | `backend/api/main.py`, `backend/services/waste_service.py`, `frontend/web/`, `frontend/swmbs-dashboard/`, `frontend/ngo-dashboard/` | 🟡 Scaffolds only (hardcoded demo rows, no DB, no auth, no image upload endpoint yet) |
+| **Model Weights** | `best_fine.pt` (fine-tuned checkpoint) + `weights/runs/litter_v1/weights/best.pt` (v1) | ✅ `best_fine.pt` is active; v1 remains available as a fallback/reference |
+| **API & Role UIs** | `backend/api/main.py`, `backend/services/waste_service.py`, `frontend/web/`, `frontend/swmbs-dashboard/`, `frontend/ngo-dashboard/` | ✅ SQLite/RBAC/API workflow connected; dashboards retain demo fallback when API is offline |
 | **Stubs** | `src/validator.py`, `scripts/export_report.py` | ⬜ Placeholders (`src/trainer.py` populated from `origin/main`) |
 
 ---
@@ -86,24 +113,24 @@ BBMP Officer Dashboard (with Login)
 ### Milestone 1 — Fix Stage 1 Object Detection *(v1 Done; Fine-Tune Remaining)*
 - [x] `M1.1` Download `keremberke/garbage-object-detection`, unify 9-class taxonomy in `config/dataset_classes.yaml`, and generate `data/processed/data.yaml`.
 - [x] `M1.2` Fine-tune **YOLO11n** on Google Colab (`50` epochs); place `best.pt` at `weights/runs/litter_v1/weights/best.pt` and wire `config/default.yaml`, `detector.py`, and `waste_analytics.py`.
-- [ ] `M1.3` Fine-tune `best.pt` (`20` epochs) with **Indian Domestic Trash (DataCluster Labs)** + **GarbagePile / Trash Bag (Roboflow)** + optional clean **pLitterStreet** subset to fix outdoor plastic bags (`paper` → `plastic`) and `pile` detection.
+- [x] `M1.3` Fine-tuned checkpoint is present at the project root as `best_fine.pt`; the v1 checkpoint remains under `weights/runs/litter_v1/weights/best.pt`.
 
 ### Milestone 2 — Tracking, Classification & CRI Engine *(Next)*
 - [x] `M2.1a` Fix `src/dashboard.py` `width="stretch"` warning and add `Single Photo (5 m)` mode so single-image uploads compute realistic GDI.
-- [ ] `M2.1b` Add CRI, degradability (`degradable` vs `non_degradable`), and waste-stream charts to `src/dashboard.py` + fix sidebar layout.
-- [ ] `M2.2` Add SORT/ByteTrack object tracking in `src/item_counter.py` so video frames do not double-count items.
-- [ ] `M2.3` Implement `config/waste_weights.yaml`, `src/waste_taxonomy.py`, and `src/cri_calculator.py`; wire CRI into `SegmentReport`, `reporter.py`, `map_generator.py`, and `alert_engine.py`.
+- [x] `M2.1b` Add CRI, degradability (`degradable` vs `non_degradable`), and waste-stream metrics to `src/dashboard.py`.
+- [x] `M2.2` Add opt-in IoU video tracking in `src/item_counter.py` so sampled frames do not double-count items.
+- [x] `M2.3` Implement `config/waste_weights.yaml`, `src/waste_taxonomy.py`, and `src/cri_calculator.py`; wire CRI into `SegmentReport`, `reporter.py`, `map_generator.py`, and `alert_engine.py`.
 
 ### Milestone 3 — Citizen/BBMP Login, Bengaluru Map & Ward Automation
-- [ ] `M3.1` Create SQLite DB (`backend/db/`): `User`, `Incident`, `CitizenReport`, `Alert`, `CleanupVerification`.
-- [ ] `M3.2` Add RBAC login (`citizen`, `bbmp_officer`, `volunteer`) + FastAPI image upload (`/reports/upload`), incident list, assign, and resolve endpoints.
-- [ ] `M3.3` Add EXIF GPS extraction (`src/gps_processor.py`), PII face/plate blur (`src/video_processor.py`), 50m spatial clustering, and Bengaluru BBMP Ward GeoJSON routing.
-- [ ] `M3.4` Build AI Before/After cleanup verification (≤50m geo-fence + YOLO drop check → auto-close incident).
-- [ ] `M3.5` Connect **Citizen Portal** (`frontend/web/app.py`), **BBMP Dashboard** (`frontend/swmbs-dashboard/app.py`), and **NGO Portal** (`frontend/ngo-dashboard/app.py`) to the live API & Bengaluru map.
+- [x] `M3.1` Create SQLite DB (`backend/db/`): `User`, `Incident`, `CitizenReport`, `Alert`, `CleanupVerification`.
+- [x] `M3.2` Add RBAC login (`citizen`, `bbmp_officer`, `volunteer`) + FastAPI image upload (`/reports/upload`), incident list, assign, and resolve endpoints.
+- [x] `M3.3` Add EXIF GPS extraction, PII face/plate blur, 50m spatial clustering, and optional Bengaluru BBMP Ward GeoJSON routing.
+- [x] `M3.4` Build AI Before/After cleanup verification (≤50m geo-fence + YOLO drop check → auto-close incident).
+- [x] `M3.5` Connect the Citizen, BBMP, and NGO Streamlit surfaces to the live API with demo fallbacks.
 
 ### Milestone 4 — Real-Time Alerts & Validation
-- [ ] `M4.1` Wire `backend/services/notification.py` to **In-App Dispatch Board + Email (SMTP) + Telegram Bot** (`sendPhoto` + `sendLocation` + CRI alert).
-- [ ] `M4.2` End-to-end test on real Bengaluru images/video + update unit tests (`pytest`).
+- [x] `M4.1` Wire `backend/services/notification.py` to In-App Dispatch, optional Email (SMTP), and optional Telegram Bot (`sendPhoto` + `sendLocation` + CRI alert).
+- [x] `M4.2` End-to-end test completed on five Bengaluru roadside images and one video; 106 automated tests pass. Model undercounting is documented in `output/bengaluru_validation/validation_report.md` and requires a future quality-tuning pass.
 
 ---
 

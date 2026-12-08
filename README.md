@@ -54,7 +54,7 @@ flowchart LR
 
     K[Dataset sources\npLitterStreet, TACO, Bengaluru] --> L[COCO to YOLO conversion]
     L --> M[Training pipeline\nGPU on Colab]
-    M --> N[best.pt weights]
+    M --> N[best_fine.pt weights]
     N --> D
 
     style A fill:#1b2f2a,stroke:#6adf7d,color:#fff
@@ -191,6 +191,18 @@ pip install -r requirements-dev.txt
 
 > **Note:** `ultralytics` installs a CPU build of PyTorch automatically on Windows.
 > This is sufficient for inference. GPU training is done on Colab.
+
+### Running the civic portal locally
+
+The active detector weights are `best_fine.pt` (model binaries are intentionally excluded from Git). Start the API over local HTTPS and the unified role-based portal in separate terminals:
+
+```powershell
+python scripts/create_local_https_cert.py <current-laptop-LAN-IP>
+python -m uvicorn backend.api.main:app --host 0.0.0.0 --port 8000 --ssl-keyfile .local_certs/key.pem --ssl-certfile .local_certs/cert.pem
+streamlit run frontend/portal/app.py --server.port 8502
+```
+
+Open `http://localhost:8502` on the laptop. For phone camera/GPS capture, open `https://<current-laptop-LAN-IP>:8000/mobile` on a phone connected to the same Wi-Fi or hotspot, accept the local certificate warning, and allow camera/location permissions. The portal detects the current LAN address automatically; set `EVS_MOBILE_URL` if the network has multiple adapters.
 
 ---
 
