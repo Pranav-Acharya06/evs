@@ -204,6 +204,8 @@ streamlit run frontend/portal/app.py --server.port 8502
 
 Open `http://localhost:8502` on the laptop. For phone camera/GPS capture, open `https://<current-laptop-LAN-IP>:8000/mobile` on a phone connected to the same Wi-Fi or hotspot, accept the local certificate warning, and allow camera/location permissions. The portal detects the current LAN address automatically; set `EVS_MOBILE_URL` if the network has multiple adapters.
 
+For a fresh database, set the three `EVS_BBMP_WORKER*_PASSWORD` variables in the shell before starting the API; `.env.example` is a template for those values. Demo worker passwords are intentionally not stored in source code. Existing local accounts keep their current database password.
+
 ---
 
 ## Running the Tests

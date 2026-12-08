@@ -79,9 +79,12 @@ class CivicStore:
         workers = []
         for index in range(1, 4):
             email = f"bbmp.worker{index}@evs.local"
+            password = os.getenv(f"EVS_BBMP_WORKER{index}_PASSWORD")
             user = self.get_user_by_email(email)
             if not user:
-                user = self.create_user(email, f"EVS-demo-worker-{index}-change-me", "bbmp_worker")
+                if not password:
+                    continue
+                user = self.create_user(email, password, "bbmp_worker")
             workers.append(user)
         return workers
 
