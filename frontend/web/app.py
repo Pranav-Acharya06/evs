@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+import json
 from pathlib import Path
 
 import cv2
@@ -393,6 +394,40 @@ def _backend_status() -> dict | None:
     return None
 
 
+def _citizen_login() -> None:
+    with st.sidebar:
+        st.markdown("### Citizen Login")
+        email = st.text_input("Email", key="citizen_email")
+        password = st.text_input("Password", type="password", key="citizen_password")
+        if st.button("Login to submit reports", key="citizen_login"):
+            try:
+                response = requests.post(f"{API_BASE}/auth/login", json={"email": email, "password": password}, timeout=10)
+                response.raise_for_status()
+                st.session_state.citizen_token = response.json()["access_token"]
+                st.success("Citizen session active")
+            except Exception as exc:
+                st.error(f"Login failed: {exc}")
+
+
+def _citizen_incident_map() -> None:
+    token = st.session_state.get("citizen_token")
+    if not token:
+        return
+    try:
+        response = requests.get(f"{API_BASE}/incidents", headers={"Authorization": f"Bearer {token}"}, timeout=10)
+        response.raise_for_status()
+        incidents = response.json().get("incidents", [])
+        points = pd.DataFrame([{"lat": row["latitude"], "lon": row["longitude"]} for row in incidents if row.get("latitude") is not None and row.get("longitude") is not None])
+        st.subheader("Bengaluru citizen reports")
+        st.caption(f"{len(incidents)} report(s) in the live civic database")
+        if not points.empty:
+            st.map(points, zoom=11)
+        else:
+            st.info("Reports will appear on the Bengaluru map after GPS is supplied or read from EXIF.")
+    except Exception:
+        st.info("Citizen map is unavailable while the API is offline.")
+
+
 def _dataset_snapshot() -> dict:
     return {
         "images": DATASET_STATS["train_images"],
@@ -671,7 +706,7 @@ def _render_monitoring_panel() -> None:
     uploaded = st.file_uploader("Upload a roadside image", type=["jpg", "jpeg", "png", "bmp", "webp"])
     if uploaded is None:
         if default_model:
-            st.warning("Current model is the generic Ultralytics COCO baseline. It will miss street litter until a fine-tuned pLitterStreet model is loaded as best.pt.")
+            st.warning("Current model is the generic Ultralytics COCO baseline. It will miss street litter until the fine-tuned model is loaded as best_fine.pt.")
         st.markdown(
             """
             <div style="margin-top: 1rem; margin-bottom: 1.2rem; text-align: center; min-height: 320px; display: flex; flex-direction: column; justify-content: center; align-items: center;">
@@ -729,6 +764,24 @@ def _render_monitoring_panel() -> None:
         c2.metric("Grade", report.grade)
         c3.metric("Items detected (N)", report.individual_item_count)
         c4.metric("Survey area (m²)", f"{report.area_m2:.1f}")
+
+        if st.session_state.get("citizen_token"):
+            st.subheader("Submit civic report")
+            report_lat = st.number_input("Latitude (optional)", value=0.0, format="%.6f", key="report_lat")
+            report_lon = st.number_input("Longitude (optional)", value=0.0, format="%.6f", key="report_lon")
+            if st.button("Send to BBMP dispatch", key="submit_civic_report"):
+                try:
+                    response = requests.post(
+                        f"{API_BASE}/reports/upload",
+                        headers={"Authorization": f"Bearer {st.session_state.citizen_token}"},
+                        files={"image": (uploaded.name, file_bytes, uploaded.type or "image/jpeg")},
+                        data={"latitude": report_lat or "", "longitude": report_lon or "", "item_counts": json.dumps(segment_count.class_breakdown)},
+                        timeout=30,
+                    )
+                    response.raise_for_status()
+                    st.success(f"Incident #{response.json()['incident']['id']} submitted")
+                except Exception as exc:
+                    st.error(f"Could not submit incident: {exc}")
 
         st.subheader("GDI formula")
         st.info(f"GDI = (N / A) × K = ({report.individual_item_count} / {report.area_m2:.1f}) × {report.normalization_factor} = {report.gdi:.2f}")
