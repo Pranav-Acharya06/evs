@@ -75,6 +75,7 @@ class LoginRequest(BaseModel):
 class RegisterRequest(LoginRequest):
     role: str = "citizen"
     ward_id: str | None = None
+    username: str | None = None
 
 
 class VerifyRequest(BaseModel):
@@ -323,7 +324,7 @@ def register(request: RegisterRequest):
     if request.role not in {"citizen", "volunteer"}:
         raise HTTPException(status_code=403, detail="self-registration is limited to citizen and NGO volunteer accounts")
     try:
-        return store.create_user(request.email, request.password, request.role, request.ward_id)
+        return store.create_user(request.email, request.password, request.role, request.ward_id, request.username)
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -569,17 +570,31 @@ async def closeout_upload(incident_id: int, worker_session: str, after_image: Up
     return {"incident": store.get_incident(incident_id), "verification": verification, "outcome": outcome}
 
 
+def profile_payload(profile: dict | None):
+    if not profile:
+        return profile
+    result = dict(profile)
+    if result.get("photo_path"):
+        result["photo_url"] = f"/media/profiles/{Path(result['photo_path']).name}"
+    return result
+
+
 @app.get("/me/profile")
 def my_profile(user=Depends(current_user)):
     profile = store.get_profile(user["id"])
     if not profile:
         profile = store.create_profile(user["id"], user["email"].split("@")[0], user["email"].split("@")[0], verified=user["role"] in {"volunteer", "bbmp_worker"})
-    return {"user": user, "profile": profile, "certificates": store.list_certificates(user["id"]), "badges": store.list_badges(user["id"])}
+    return {"user": user, "profile": profile_payload(profile), "certificates": store.list_certificates(user["id"]), "badges": store.list_badges(user["id"])}
 
 
 @app.patch("/me/profile")
 def update_profile(payload: dict, user=Depends(current_user)):
-    return store.update_profile(user["id"], payload)
+    try:
+        return profile_payload(store.update_profile(user["id"], payload))
+    except Exception as exc:
+        if "UNIQUE constraint failed: user_profiles.username" in str(exc):
+            raise HTTPException(status_code=409, detail="That username is already taken.") from exc
+        raise
 
 
 @app.post("/me/profile/photo")
@@ -587,7 +602,7 @@ async def update_profile_photo(photo: UploadFile = File(...), user=Depends(curre
     safe_name = Path(photo.filename or "profile.jpg").suffix.lower() or ".jpg"
     path = PROFILE_DIR / f"profile_{user['id']}_{__import__('secrets').token_hex(6)}{safe_name}"
     path.write_bytes(await photo.read())
-    return store.update_profile(user["id"], {"photo_path": str(path)})
+    return profile_payload(store.update_profile(user["id"], {"photo_path": str(path)}))
 
 
 @app.get("/users/search")

@@ -61,13 +61,14 @@ class CivicStore:
         salt, _ = stored.split(":", 1)
         return secrets.compare_digest(cls._hash(password, bytes.fromhex(salt)), stored)
 
-    def create_user(self, email: str, password: str, role: str, ward_id: str | None = None):
+    def create_user(self, email: str, password: str, role: str, ward_id: str | None = None, username: str | None = None):
         if role not in {"citizen", "bbmp_officer", "volunteer", "bbmp_worker"}:
             raise ValueError("invalid role")
         with self._connect() as db:
             cur = db.execute("INSERT INTO users(email,password_hash,role,ward_id,created_at) VALUES(?,?,?,?,?)", (email.lower(), self._hash(password), role, ward_id, _now()))
             user = {"id": cur.lastrowid, "email": email.lower(), "role": role, "ward_id": ward_id}
-        self.create_profile(user["id"], email.split("@")[0], email.split("@")[0], "", None, None, role in {"volunteer", "bbmp_worker"}, role in {"volunteer", "bbmp_worker"})
+        chosen_username = (username or email.split("@")[0]).strip().lstrip("@").lower()
+        self.create_profile(user["id"], chosen_username, email.split("@")[0], "", None, None, role in {"volunteer", "bbmp_worker"}, role in {"volunteer", "bbmp_worker"})
         return user
 
     def get_user_by_email(self, email: str):
